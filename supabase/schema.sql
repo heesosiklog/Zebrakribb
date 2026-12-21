@@ -339,3 +339,14 @@ create policy "zk files upload" on storage.objects for insert to authenticated
 drop policy if exists "zk files delete" on storage.objects;
 create policy "zk files delete" on storage.objects for delete to authenticated
   using (bucket_id = 'files' and (owner = auth.uid() or public.is_admin()));
+
+-- ─────────────────────────────────────────────
+-- 7. 보안 정리: 함수는 필요한 곳에서만 부를 수 있게, 도우미 함수는 지우기
+-- ─────────────────────────────────────────────
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+revoke execute on function public.guard_profile() from public, anon, authenticated;
+revoke execute on function public.is_member() from public, anon;
+revoke execute on function public.has_lab() from public, anon;
+revoke execute on function public.is_admin() from public, anon;
+grant execute on function public.is_member(), public.has_lab(), public.is_admin() to authenticated;
+drop function if exists public.zk_policies(text, boolean, text);
