@@ -1,0 +1,35 @@
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { supabase } from '../../../lib/supabase';
+import { Page, Header, Field, Input, Btn } from '../../../lib/ui';
+
+export default function NewPw() {
+  const router = useRouter();
+  const [pw, setPw] = useState(''); const [pw2, setPw2] = useState('');
+  const [err, setErr] = useState(''); const [ok, setOk] = useState(false);
+  const save = async (e) => {
+    e.preventDefault();
+    if (pw.length < 8) return setErr('8자 이상으로 정해 주세요');
+    if (pw !== pw2) return setErr('비밀번호가 서로 달라요');
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    if (error) setErr('링크가 만료되었을 수 있어요. 다시 요청해 주세요. (' + error.message + ')'); else setOk(true);
+  };
+  return (
+    <Page theme="home">
+      <Header title="새 비밀번호" back="/login" />
+      {ok ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 24 }}>
+          <h2 style={{ margin: 0, fontSize: 20 }}>비밀번호를 바꿨어요</h2>
+          <Btn onClick={() => router.replace('/')}>계속하기</Btn>
+        </div>
+      ) : (
+        <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <Field label="새 비밀번호" hint="8자 이상"><Input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+          <Field label="새 비밀번호 확인" error={err}><Input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
+          <Btn type="submit">변경</Btn>
+        </form>
+      )}
+    </Page>
+  );
+}
