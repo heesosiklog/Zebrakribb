@@ -103,6 +103,7 @@ function Members() {
               </div>
             )}
           </div>
+          {S.id !== me.id && <Btn kind="secondary" onClick={() => setConfirm({ kind: 'pw', m: S })}>비밀번호 초기화</Btn>}
           <Btn kind="dangerOutline" disabled={S.id === me.id} onClick={() => setConfirm({ kind: 'kick', m: S })}>내보내기</Btn>
           {S.id === me.id && <div style={{ fontSize: 12, color: '#7A6658', textAlign: 'center' }}>나 자신은 내보낼 수 없어요</div>}
         </>}
@@ -115,6 +116,27 @@ function Members() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <Btn kind="secondary" onClick={() => setConfirm(null)}>취소</Btn>
             <Btn onClick={async () => { const g = groupName(CM.id); await dropFromGroups(CM.id); await upd(CM, { lab_access: false }, `${CM.name}님이 일반 그룹으로 옮겨졌어요${g ? ' (' + g + '에서 빠짐)' : ''}.`); setConfirm(null); setSheet(null); }}>끄기</Btn>
+          </div>
+        </>}
+        {C && C.kind === 'pw' && <>
+          <div style={{ fontSize: 17, fontWeight: 700 }}>{CM.name}님의 비밀번호를 초기화할까요?</div>
+          <div style={{ fontSize: 14, color: '#5C4A3D', lineHeight: 1.55 }}>임시 비밀번호 6자리가 만들어져요. 지금 쓰던 비밀번호는 더 이상 쓸 수 없고, 임시 비밀번호로 로그인하면 새 비밀번호를 정하게 돼요.</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <Btn kind="secondary" onClick={() => setConfirm(null)}>취소</Btn>
+            <Btn onClick={async () => {
+              const { data: { session } } = await supabase.auth.getSession();
+              const r = await fetch('/api/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (session ? session.access_token : '') }, body: JSON.stringify({ userId: CM.id }) }).then((x) => x.json()).catch(() => ({ ok: false, reason: '인터넷 연결을 확인해 주세요' }));
+              if (r.ok) setConfirm({ kind: 'pwDone', m: CM, temp: r.temp }); else { show('초기화하지 못했어요: ' + r.reason); setConfirm(null); }
+            }}>초기화</Btn>
+          </div>
+        </>}
+        {C && C.kind === 'pwDone' && <>
+          <div style={{ fontSize: 17, fontWeight: 700 }}>{CM.name}님의 임시 비밀번호</div>
+          <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: '0.2em', textAlign: 'center', padding: '10px 0', background: '#F5EFE6', borderRadius: 12 }}>{C.temp}</div>
+          <div style={{ fontSize: 14, color: '#5C4A3D', lineHeight: 1.55 }}>{CM.name}님에게 알려 주세요. 이 번호로 로그인하면 새 비밀번호를 정하는 화면이 떠요. 창을 닫으면 다시 볼 수 없어요.</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <Btn kind="secondary" onClick={() => { navigator.clipboard && navigator.clipboard.writeText(C.temp); show('복사했어요'); }}>복사</Btn>
+            <Btn onClick={() => { setConfirm(null); setSheet(null); }}>닫기</Btn>
           </div>
         </>}
         {C && C.kind === 'kick' && <>
