@@ -5,7 +5,7 @@ import { supabase } from '../../../../lib/supabase';
 import { useAuth } from '../../../../lib/auth';
 import Guard from '../../../../lib/guard';
 import { notify } from '../../../../lib/notify';
-import { Page, Header, Field, Input, Area, Chips, Btn, SwitchRow, Card, Attach } from '../../../../lib/ui';
+import { Page, Header, Field, Input, Area, Chips, Btn, SwitchRow, Card, Attach, TimeInput } from '../../../../lib/ui';
 import { today, nowHM, pad } from '../../../../lib/date';
 
 const KINDS = ['누수', '장비 고장', '수질', '기타'];
@@ -46,7 +46,7 @@ function Write() {
       </Card>}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <Field label="발견 일자"><Input type="date" value={f.d} onChange={(e) => set('d', e.target.value)} /></Field>
-        <Field label="시간"><Input type="time" value={f.t} onChange={(e) => set('t', e.target.value)} /></Field>
+        <Field label="시간"><TimeInput theme="room" label="시간" value={f.t} onChange={(v) => set('t', v)} /></Field>
       </div>
       <Field label="위치"><Input value={f.location} onChange={(e) => set('location', e.target.value)} placeholder="예: 3번 랙 2층" /></Field>
       <Field label="제목" required error={err}><Input value={f.title} onChange={(e) => set('title', e.target.value)} /></Field>

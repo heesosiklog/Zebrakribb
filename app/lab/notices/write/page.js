@@ -5,7 +5,7 @@ import { supabase } from '../../../../lib/supabase';
 import { useAuth } from '../../../../lib/auth';
 import Guard from '../../../../lib/guard';
 import { notify } from '../../../../lib/notify';
-import { Page, Header, Field, Input, Area, Chips, Btn, SwitchRow, Card } from '../../../../lib/ui';
+import { Page, Header, Field, Input, Area, Chips, Btn, SwitchRow, Card, TimeInput } from '../../../../lib/ui';
 import { today } from '../../../../lib/date';
 
 const DEF = { '일정 변경': true, '안내': true, '공유': false, '요청': true };
@@ -37,8 +37,8 @@ function Write() {
       <Field label="제목" required error={err}><Input value={f.title} onChange={(e) => set('title', e.target.value)} /></Field>
       <Field label={DATE_LABEL[f.kind]}><Input type="date" value={f.date} onChange={(e) => set('date', e.target.value)} /></Field>
       {f.kind === '일정 변경' && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <Field label="시작"><Input type="time" value={f.start_time} onChange={(e) => set('start_time', e.target.value)} /></Field>
-        <Field label="끝"><Input type="time" value={f.end_time} onChange={(e) => set('end_time', e.target.value)} /></Field>
+        <Field label="시작"><TimeInput theme="lab" label="시작" value={f.start_time} onChange={(v) => set('start_time', v)} /></Field>
+        <Field label="끝"><TimeInput theme="lab" label="끝" value={f.end_time} onChange={(v) => set('end_time', v)} /></Field>
       </div>}
       <Field label="내용"><Area value={f.body} onChange={(e) => set('body', e.target.value)} /></Field>
       <Card style={{ padding: '4px 16px' }}><SwitchRow theme="lab" label="멤버에게 알림 보내기" help="일정 변경·안내·요청은 기본으로 켜져 있어요" on={nOn} onChange={(v) => set('notify', v)} /></Card>
