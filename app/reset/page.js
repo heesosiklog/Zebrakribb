@@ -21,7 +21,7 @@ export default function Reset() {
     const addr = email.trim();
     if (!/^\S+@\S+\.\S+$/.test(addr)) { setErr('이메일 형식을 확인해 주세요'); return; }
     setErr(''); setNote(''); setBusy(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(addr);
+    const { error } = await supabase.auth.resetPasswordForEmail(addr, { redirectTo: location.origin + '/reset/new' });
     setBusy(false);
     if (error) {
       const m = error.message || '';
@@ -61,7 +61,7 @@ export default function Reset() {
       )}
       {step === 'code' && (
         <form onSubmit={confirm} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <p style={{ margin: 0, color: '#7A6658', lineHeight: 1.6, fontSize: 14 }}>{email}로 인증번호를 보냈어요. 메일에 있는 숫자를 입력하고 새 비밀번호를 정해 주세요. 인증번호는 1시간 동안 쓸 수 있어요.</p>
+          <p style={{ margin: 0, color: '#7A6658', lineHeight: 1.6, fontSize: 14 }}>{email}로 인증번호를 보냈어요. 메일에 인증번호가 있으면 아래에 입력하고 새 비밀번호를 정해 주세요. 메일에 링크만 있으면 링크를 눌러도 돼요. 1시간 동안 쓸 수 있어요.</p>
           <Field label="인증번호"><Input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="숫자 6자리" /></Field>
           <Field label="새 비밀번호" hint="8자 이상"><Input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
           <Field label="새 비밀번호 확인" error={err}><Input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
