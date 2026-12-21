@@ -17,10 +17,8 @@ Zebrafish Room · Zebrafish Lab 연구실 앱 (모바일 웹 + 홈 화면에 설
    - Redirect URLs: `https://zebrakribb.vercel.app/**`
 4. **Authentication › Providers › Email**
    - "Confirm email"을 켜 두면 가입할 때 메일 확인이 필요해요. 바로 쓰게 하려면 끄세요.
-5. (선택) Google 로그인
-   - **Authentication › Providers › Google** 켜기 (Google Cloud에서 OAuth 클라이언트 만들어 ID·Secret 넣기)
-   - **Authentication › Sign In / Providers**에서 **Allow manual linking** 켜기
-   - 연결 안 된 Google 계정으로 로그인하면 자동으로 막혀요 (먼저 이메일로 가입 → 내 정보에서 연결)
+5. **Authentication › Emails › Reset Password** 메일 내용에 인증번호 `{{ .Token }}`이 들어가게 바꾸기 (비밀번호 찾기는 링크가 아니라 인증번호로 해요)
+   - Supabase 기본 메일 발송은 Supabase 팀 멤버 주소로만, 시간당 몇 통만 보내요. 연구실 사람들이 인증번호를 받으려면 **Authentication › Emails › SMTP Settings**에 메일 발송 서비스(SMTP)를 연결해야 해요.
 6. **Project Settings › API**에서 `Project URL`, `anon public` 키, `service_role` 키를 복사해 두기
 
 ### 2. 푸시 알림 키 만들기

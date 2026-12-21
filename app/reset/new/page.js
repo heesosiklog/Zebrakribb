@@ -13,7 +13,7 @@ export default function NewPw() {
     if (pw.length < 8) return setErr('8자 이상으로 정해 주세요');
     if (pw !== pw2) return setErr('비밀번호가 서로 달라요');
     const { error } = await supabase.auth.updateUser({ password: pw });
-    if (error) setErr('링크가 만료되었을 수 있어요. 다시 요청해 주세요. (' + error.message + ')'); else setOk(true);
+    if (error) setErr('비밀번호를 바꾸지 못했어요. 다시 로그인한 뒤 시도해 주세요. (' + error.message + ')'); else setOk(true);
   };
   return (
     <Page theme="home">

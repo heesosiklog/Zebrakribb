@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { supabase, useGoogleEnabled } from '../../lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import Guard from '../../lib/guard';
 import { PREFS, prefOn } from '../../lib/notify';
@@ -14,18 +14,13 @@ function Me() {
   const router = useRouter();
   const [editName, setEditName] = useState(false);
   const [name, setName] = useState(me.name);
-  const [ids, setIds] = useState([]);
   const [logout, setLogout] = useState(false);
   const [perm, setPerm] = useState('');
   const [flash, show] = useFlash();
   const newCount = members.filter((m) => !m.seen_by_admin && !m.is_admin).length;
-  useEffect(() => { supabase.auth.getUserIdentities().then(({ data }) => setIds((data && data.identities) || [])); setPerm(pushState()); }, []);
-  const google = ids.find((i) => i.provider === 'google');
-  const googleOn = useGoogleEnabled();
+  useEffect(() => { setPerm(pushState()); }, []);
   const saveName = async () => { if (!name.trim()) return; await supabase.from('profiles').update({ name: name.trim() }).eq('id', me.id); await refresh(); setEditName(false); show('이름을 바꿨어요'); };
   const setPref = async (k, v) => { await supabase.from('profiles').update({ prefs: { ...(me.prefs || {}), [k]: v } }).eq('id', me.id); await refresh(); };
-  const linkGoogle = async () => { const { error } = await supabase.auth.linkIdentity({ provider: 'google', options: { redirectTo: location.origin + '/me' } }); if (error) show('연결하지 못했어요: ' + error.message); };
-  const unlinkGoogle = async () => { const { error } = await supabase.auth.unlinkIdentity(google); if (error) show('해제하지 못했어요: ' + error.message); else { setIds(ids.filter((i) => i !== google)); show('Google 연결을 해제했어요'); } };
   const row = { minHeight: 56, padding: '0 2px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderBottom: '1px solid #F1E9DE', fontSize: 15 };
   const badge = (t) => <span key={t} style={{ fontSize: 12, fontWeight: 700, padding: '3px 8px', borderRadius: 6, background: '#E8DCCD', color: '#6B5240' }}>{t}</span>;
   return (
@@ -46,11 +41,7 @@ function Me() {
           {editName ? <><Input value={name} onChange={(e) => setName(e.target.value)} aria-label="이름" /><Btn onClick={saveName} style={{ height: 44, fontSize: 14 }}>저장</Btn></>
             : <><span>이름 <span style={{ color: '#7A6658', marginLeft: 8 }}>{me.name}</span></span><button type="button" onClick={() => setEditName(true)} style={{ border: 'none', background: 'transparent', font: 'inherit', color: '#6B5240', padding: 10, cursor: 'pointer' }}>변경</button></>}
         </div>
-        <Link href="/reset/new" style={{ ...row, textDecoration: 'none', color: 'inherit', ...(googleOn || google ? {} : { borderBottom: 'none' }) }}><span>비밀번호 변경</span>{Icon.chev('#7A6658')}</Link>
-        {(googleOn || google) && <div style={{ ...row, borderBottom: 'none' }}>
-          <span>Google 계정 <span style={{ color: '#7A6658', marginLeft: 8, fontSize: 13 }}>{google ? (google.identity_data && google.identity_data.email) || '연결됨' : '연결 안 됨'}</span></span>
-          <button type="button" onClick={google ? unlinkGoogle : linkGoogle} style={{ border: 'none', background: 'transparent', font: 'inherit', color: '#6B5240', padding: 10, cursor: 'pointer' }}>{google ? '해제' : '연결'}</button>
-        </div>}
+        <Link href="/reset/new" style={{ ...row, textDecoration: 'none', color: 'inherit', borderBottom: 'none' }}><span>비밀번호 변경</span>{Icon.chev('#7A6658')}</Link>
       </Card>
       <Card style={{ gap: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 2px' }}>
