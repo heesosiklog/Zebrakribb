@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { supabase } from '../../lib/supabase';
+import { supabase, useGoogleEnabled } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { Page, Field, Input, Btn } from '../../lib/ui';
 
@@ -14,6 +14,7 @@ function Login() {
   const [pw, setPw] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const googleOn = useGoogleEnabled();
   useEffect(() => {
     if (!a.loading && a.session && a.me && !a.me.removed) router.replace(q.get('next') || (a.hasLab ? '/' : '/room'));
   }, [a.loading, a.session, a.me, a.hasLab, router, q]);
@@ -38,9 +39,11 @@ function Login() {
         {err && <div role="alert" style={{ fontSize: 13, color: '#A3361F', fontWeight: 700 }}>{err}</div>}
         <Btn type="submit" disabled={busy}>{busy ? '로그인 중…' : '로그인'}</Btn>
         <Link href="/reset" style={{ alignSelf: 'center', fontSize: 14, color: '#6B5240', padding: 8 }}>비밀번호를 잊으셨나요?</Link>
+        {googleOn && <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#7A6658', fontSize: 12 }}><span style={{ flex: 1, height: 1, background: '#E8DCCD' }} />또는<span style={{ flex: 1, height: 1, background: '#E8DCCD' }} /></div>
         <Btn kind="secondary" onClick={google}>Google로 계속</Btn>
         <div style={{ fontSize: 12, color: '#7A6658', textAlign: 'center', lineHeight: 1.5 }}>내 정보에서 연결해 둔 Google 계정만 쓸 수 있어요</div>
+        </>}
         <div style={{ textAlign: 'center', fontSize: 14, color: '#7A6658' }}>계정이 없나요? <Link href="/signup" style={{ color: '#3E2F24', fontWeight: 700 }}>회원가입</Link></div>
       </form>
     </Page>
