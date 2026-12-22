@@ -17,7 +17,7 @@ function Resources() {
   useEffect(() => { try { sessionStorage.setItem('zk-res-cat', cat); } catch (e) {} }, [cat]);
   const s = q.trim().toLowerCase();
   const all = rows || [];
-  const list = all.filter((r) => (s ? true : r.category === cat) && (!lowOnly || isLow(r)) && (!s || [r.name, r.location, (r.extra || {}).target, (r.purchase || {}).catalog, r.category].join(' ').toLowerCase().includes(s)));
+  const list = all.filter((r) => (s ? true : r.category === cat) && (!lowOnly || isLow(r)) && (!s || [r.name, r.location, (r.extra || {}).target, (r.purchase || {}).catalog, r.category, ...(r.category === '프로토콜' ? [(r.extra || {}).writer, (r.extra || {}).nas] : [])].join(' ').toLowerCase().includes(s)));
   const lowN = (c) => all.filter((r) => r.category === c && isLow(r)).length;
   return (
     <Page theme="lab">
@@ -34,7 +34,7 @@ function Resources() {
           <Row key={r.id} href={`/lab/resources/${r.id}`} tone={low ? '#FBE6E3' : '#FFFFFF'} style={{ alignItems: 'flex-start' }}>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flexGrow: 1 }}>
               <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>{s && <Tag k={r.category} />}<span style={{ fontSize: 15, fontWeight: 700 }}>{r.name}</span>{(r.purchase || {}).mro && <Tag k="MRO" label="MRO" />}</span>
-              <span style={{ fontSize: 12, color: '#7A6658' }}>{[(r.extra || {}).target, r.location].filter(Boolean).join(' · ')}</span>
+              <span style={{ fontSize: 12, color: '#7A6658' }}>{(r.category === '프로토콜' ? [(r.extra || {}).writer, (r.extra || {}).written] : [(r.extra || {}).target, r.location]).filter(Boolean).join(' · ')}</span>
               <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {low && <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 6, background: '#A3361F', color: '#FFF' }}>부족</span>}
                 {o && <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 6, background: o.state === '주문함' ? '#D6E6F2' : '#F7E9B8', color: o.state === '주문함' ? '#24496B' : '#6B5310' }}>{o.state === '주문함' ? '주문함' : '주문 요청됨'}</span>}

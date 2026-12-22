@@ -5,7 +5,7 @@ import { supabase } from '../../../../lib/supabase';
 import { useAuth } from '../../../../lib/auth';
 import Guard from '../../../../lib/guard';
 import { notify } from '../../../../lib/notify';
-import { Page, Header, Card, Tag, Info, MoreMenu, Confirm, Loading, Files, Section, Btn, Input, Field, Area, SwitchRow, Sheet, Flash, useFlash } from '../../../../lib/ui';
+import { Page, Header, Card, Tag, Info, MoreMenu, Confirm, Loading, Files, Links, Section, Btn, Input, Field, Area, SwitchRow, Sheet, Flash, useFlash } from '../../../../lib/ui';
 import { isLow, STOCK_CATS } from '../../../../lib/labdata';
 import { today, addDays, when } from '../../../../lib/date';
 
@@ -49,6 +49,7 @@ function Detail() {
         <div>
           <Info label="타깃">{x.target}</Info><Info label="숙주">{x.host}</Info><Info label="표지">{x.label}</Info><Info label="희석 배율">{x.dilution}</Info>
           <Info label="보관 위치">{r.location}</Info><Info label="계대">{x.passage}</Info><Info label="동결 날짜">{x.frozen}</Info><Info label="배양 조건">{x.culture}</Info>
+          {r.category === '프로토콜' && <><Info label="작성자">{x.writer}</Info><Info label="작성일자">{x.written}</Info><Info label="나스 위치">{x.nas}</Info></>}
         </div>
       </Card>
       <Flash text={flash} />
@@ -93,6 +94,7 @@ function Detail() {
       {stock && r.category !== '세포주·균주' && (p.brand || p.vendor || p.catalog || p.lot) && <Section title="구매 정보"><Card style={{ gap: 0 }}><Info label="브랜드">{p.brand}</Info><Info label="구매대행">{p.vendor}</Info><Info label="카탈로그">{p.catalog}</Info><Info label="로트">{p.lot}</Info><Info label="MRO">{p.mro ? '예' : '아니요'}</Info></Card></Section>}
       {r.category === '프로토콜' && (x.steps || []).length > 0 && <Section title="순서"><Card><ol style={{ margin: 0, paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 6, lineHeight: 1.55 }}>{x.steps.filter(Boolean).map((s, i) => <li key={i}>{s}</li>)}</ol></Card></Section>}
       {x.memo && <Section title="메모"><Card><div style={{ whiteSpace: 'pre-line', lineHeight: 1.6 }}>{x.memo}</div></Card></Section>}
+      {(x.links || []).length > 0 && <Section title={r.category === '프로토콜' ? '참고 링크' : '관련 링크'}><Links links={x.links} /></Section>}
       <Files files={r.attachments} />
       <Sheet open={!!req} onClose={() => setReq(null)} title="주문 요청">
         {req && <>

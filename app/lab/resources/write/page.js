@@ -2,27 +2,36 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '../../../../lib/supabase';
+import { useAuth } from '../../../../lib/auth';
+import { today } from '../../../../lib/date';
 import Guard from '../../../../lib/guard';
-import { Page, Header, Field, Input, Area, Chips, Btn, Card, Attach, LinesEditor, SwitchRow } from '../../../../lib/ui';
+import { Page, Header, Field, Input, Area, Chips, Btn, Card, Attach, LinksEditor, cleanLinks, SwitchRow } from '../../../../lib/ui';
 
 const CATS = ['항체', '시약·키트', '소모품', '세포주·균주', '프로토콜'];
 const UNIT = { '항체': 'µL', '시약·키트': '개', '소모품': '개', '세포주·균주': '바이알' };
 
 function Write() {
   const q = useSearchParams(); const id = q.get('id');
-  const router = useRouter();
+  const router = useRouter(); const { me } = useAuth();
   const [f, setF] = useState({ category: CATS.includes(q.get('cat')) ? q.get('cat') : '항체', name: '', qty: '', unit: '', low_at: '', location: '', purchase: {}, extra: {}, attachments: [] });
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(''); const [linkErr, setLinkErr] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { if (id) supabase.from('lab_resources').select('*').eq('id', id).single().then(({ data }) => data && setF({ ...data, qty: data.qty ?? '', low_at: data.low_at ?? '', purchase: data.purchase || {}, extra: data.extra || {} })); }, [id]);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const p = (k, v) => set('purchase', { ...f.purchase, [k]: v });
   const x = (k, v) => set('extra', { ...f.extra, [k]: v });
-  const c = f.category; const stock = c !== '프로토콜';
+  const c = f.category; const proto = c === '프로토콜'; const stock = !proto;
+  // 새 프로토콜은 작성자 = 나, 작성일자 = 오늘이 기본 (고칠 수 있어요)
+  const writer = f.extra.writer ?? (id ? '' : me.name); const written = f.extra.written ?? (id ? '' : today());
   const save = async () => {
+    setErr(''); setLinkErr('');
     if (!f.name.trim()) return setErr('이름을 입력해 주세요');
+    const { links, bad } = cleanLinks(f.extra.links);
+    if (bad) return setLinkErr(`링크 주소를 확인해 주세요: ${bad}`);
+    const extra = { ...f.extra, links };
+    if (proto) Object.assign(extra, { writer: writer.trim(), written, nas: (f.extra.nas || '').trim() });
     setBusy(true);
     const num = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
-    const row = { category: c, name: f.name.trim(), qty: stock ? num(f.qty) : null, unit: stock ? f.unit || UNIT[c] : '', low_at: stock ? num(f.low_at) : null, location: f.location, purchase: ['항체', '시약·키트', '소모품'].includes(c) ? f.purchase : {}, extra: f.extra, attachments: f.attachments, updated_at: new Date().toISOString() };
+    const row = { category: c, name: f.name.trim(), qty: stock ? num(f.qty) : null, unit: stock ? f.unit || UNIT[c] : '', low_at: stock ? num(f.low_at) : null, location: f.location, purchase: ['항체', '시약·키트', '소모품'].includes(c) ? f.purchase : {}, extra, attachments: f.attachments, updated_at: new Date().toISOString() };
     const r = id ? await supabase.from('lab_resources').update(row).eq('id', id).select().single() : await supabase.from('lab_resources').insert(row).select().single();
     setBusy(false);
     if (r.error) return setErr(r.error.message);
@@ -67,11 +76,16 @@ function Write() {
         <SwitchRow theme="lab" label="MRO" help="MRO로 구매하는 품목" on={!!f.purchase.mro} onChange={(v) => p('mro', v)} />
       </Card>}
       {c === '프로토콜' && <>
-        <Field label="순서"><LinesEditor value={f.extra.steps || ['']} onChange={(v) => x('steps', v)} /></Field>
-        <Field label="메모"><Area value={f.extra.memo || ''} onChange={(e) => x('memo', e.target.value)} /></Field>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+          <Field label="작성자"><Input value={writer} onChange={(e) => x('writer', e.target.value)} /></Field>
+          <Field label="작성일자"><Input type="date" value={written} onChange={(e) => x('written', e.target.value)} /></Field>
+        </div>
+        <Field label="참고 링크" error={linkErr}><LinksEditor value={f.extra.links} onChange={(v) => { setLinkErr(''); x('links', v); }} /></Field>
+        <Field label="나스 위치"><Input value={f.extra.nas || ''} onChange={(e) => x('nas', e.target.value)} placeholder="예: 프로토콜/Zebrafish/파일 이름" /></Field>
       </>}
       {c !== '프로토콜' && <Field label="메모"><Area value={f.extra.memo || ''} onChange={(e) => x('memo', e.target.value)} rows={3} style={{ minHeight: 80 }} /></Field>}
-      <Field label="사진·PDF"><Attach theme="lab" value={f.attachments} onChange={(v) => set('attachments', v)} folder="resources" /></Field>
+      {!proto && <Field label="관련 링크 (제품 링크)" error={linkErr}><LinksEditor value={f.extra.links} onChange={(v) => { setLinkErr(''); x('links', v); }} /></Field>}
+      {(f.attachments || []).length > 0 && <Field label="전에 올린 파일"><Attach theme="lab" listOnly value={f.attachments} onChange={(v) => set('attachments', v)} /></Field>}
       <Btn theme="lab" onClick={save} disabled={busy}>{id ? '저장' : '등록'}</Btn>
     </Page>
   );
