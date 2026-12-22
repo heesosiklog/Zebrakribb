@@ -1,4 +1,5 @@
 import { admin, sendPush } from '../../../lib/server';
+import { dayKind, slotsOf } from '../../../lib/room';
 import { expand, overrideMap, rotation, presentersOf } from '../../../lib/lab';
 
 // 정해진 시간에 보내는 알림
@@ -33,11 +34,11 @@ export async function GET(req) {
   const now = kst(); const today = now.d;
   const { data: members } = await db.from('profiles').select('*').eq('removed', false);
   const byId = Object.fromEntries((members || []).map((m) => [m.id, m]));
-  const { data: hols } = await db.from('holidays').select('*').gte('date', addDays(today, -1)).lte('date', addDays(today, 1));
-  const isHol = (hols || []).some((h) => h.date === today);
+  const { data: hols } = await db.from('holidays').select('*').gte('date', addDays(today, -4)).lte('date', addDays(today, 4));
+  const kind = dayKind(today, Object.fromEntries((hols || []).map((h) => [h.date, h.name]))); // 신정·성탄절 같은 고정 공휴일도 포함
   const weekend = now.dow === 6 || now.dow === 0;
-  const dutyKey = now.dow === 0 ? addDays(today, -1) : today;
-  const slots = weekend || isHol ? ['we'] : ['am', 'pm'];
+  const dutyKey = kind.key;
+  const slots = slotsOf(kind);
   const label = { am: '오전 09:00', pm: '오후 17:00', we: weekend ? '주말' : '공휴일' };
   let n = 0;
 
@@ -66,6 +67,7 @@ export async function GET(req) {
       for (const s of due) {
         if ((done || []).some((x) => x.slot === s)) continue;
         const who = ((duty || []).find((x) => x.slot === s) || {}).user_id;
+        if (kind.skip && !who) continue; // 주말에 붙은 공휴일은 편성이 없어요
         const text = `${label[s]} 먹이 주기가 아직 완료되지 않았어요${who && byId[who] ? ' (' + byId[who].name + ')' : ''}`;
         n += await send(db, [...(who ? [byId[who]] : []), ...admins.filter((a) => a.id !== who)], 'feeding_miss', 'room', '먹이 주기 미완료', text, '/room', today);
       }

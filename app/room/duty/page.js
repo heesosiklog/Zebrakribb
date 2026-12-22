@@ -5,7 +5,7 @@ import { useAuth } from '../../../lib/auth';
 import Guard from '../../../lib/guard';
 import { Page, Header, Btn, Flash, useFlash, Input, Switch } from '../../../lib/ui';
 import { DutyCalendar, loadDuty } from '../../../lib/dutycal';
-import { dutyMonth, slotsOf, slotLabel, autoFill, SLOT_TIME } from '../../../lib/room';
+import { dutyMonth, slotsOf, slotLabel, autoFill, weekClash, SLOT_TIME } from '../../../lib/room';
 import { today } from '../../../lib/date';
 
 function Duty() {
@@ -17,7 +17,7 @@ function Duty() {
   const [holEdits, setHolEdits] = useState({}); // date -> name | null
   const [sel, setSel] = useState(null); const [slot, setSlot] = useState('am');
   const [flash, show] = useFlash(); const [busy, setBusy] = useState(false);
-  useEffect(() => { loadDuty(supabase, ym.y, ym.m).then(setBase); setEdits({}); setHolEdits({}); setSel(null); }, [ym.y, ym.m]);
+  useEffect(() => { loadDuty(supabase, ym.y, ym.m, 70).then(setBase); setEdits({}); setHolEdits({}); setSel(null); }, [ym.y, ym.m]);
   const hol = { ...base.hol }; Object.entries(holEdits).forEach(([d, n]) => { if (n === null) delete hol[d]; else hol[d] = n; });
   const duty = { ...base.duty }; Object.entries(edits).forEach(([k, v]) => { duty[k] = v || null; });
   const cells = dutyMonth(ym.y, ym.m, hol);
@@ -28,13 +28,12 @@ function Duty() {
   const exNotes = members.filter((m) => m.no_duty && (!m.no_duty_until || m.no_duty_until >= today()));
   const fill = () => {
     const future = cells.filter((c) => c && c.end >= today());
-    const filled = future.flatMap((c) => slotsOf(c.k).map((s) => duty[c.k.key + '|' + s])).filter(Boolean);
-    const lastId = filled[filled.length - 1];
-    const act = members.filter((m) => !excluded(m, today()));
-    const start = lastId ? act.findIndex((m) => m.id === lastId) + 1 : 0;
-    const add = autoFill(future, duty, members, Math.max(0, start));
+    const { add, blocked, extra } = autoFill(future, duty, hol, members);
     setEdits((e) => ({ ...e, ...add }));
-    show(Object.keys(add).length ? `빈 칸 ${Object.keys(add).length}개를 순서대로 채웠어요. 저장을 눌러야 반영돼요.` : '채울 빈 칸이 없어요');
+    const n = Object.keys(add).length;
+    show([n ? `빈 칸 ${n}개를 채웠어요. 저장을 눌러야 반영돼요.` : blocked.length ? '' : '채울 빈 칸이 없어요',
+      extra ? `이어지는 ${extra.slice(0, 10)} 주말 당번(${nameOf(add[extra])})도 함께 정했어요.` : '',
+      blocked.length ? `${blocked.length}칸은 그 주에 겹치지 않는 사람이 없어 비워 뒀어요 (${blocked.map((k) => k.slice(5, 10)).join(', ')}).` : ''].filter(Boolean).join(' '));
   };
   const save = async () => {
     setBusy(true);
@@ -43,7 +42,7 @@ function Duty() {
     if (up.length) await supabase.from('duty').upsert(up);
     for (const x of del) await supabase.from('duty').delete().eq('date', x.date).eq('slot', x.s);
     for (const [d, n] of Object.entries(holEdits)) { if (n === null) await supabase.from('holidays').delete().eq('date', d); else await supabase.from('holidays').upsert({ date: d, name: n || '공휴일' }); }
-    setBusy(false); setEdits({}); setHolEdits({}); loadDuty(supabase, ym.y, ym.m).then(setBase);
+    setBusy(false); setEdits({}); setHolEdits({}); loadDuty(supabase, ym.y, ym.m, 70).then(setBase);
     show('저장했어요 · Room 달력에 반영돼요');
   };
   const dirty = Object.keys(edits).length + Object.keys(holEdits).length;
@@ -73,13 +72,15 @@ function Duty() {
           <div style={{ fontSize: 13, fontWeight: 700 }}>{slotLabel(cell.k, curSlot)} 담당자</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
             {[...members, { id: '', name: '비우기' }].map((m) => {
-              const k = cell.k.key + '|' + curSlot; const on = m.id && duty[k] === m.id; const ex = m.id && excluded(m, cell.d);
+              const k = cell.k.key + '|' + curSlot; const on = m.id && duty[k] === m.id; const ex = m.id && excluded(m, cell.d); const clash = m.id && !ex && !on ? weekClash(duty, hol, m.id, cell.k.key, curSlot) : null;
               return <button key={m.id || 'none'} type="button" aria-pressed={on ? 'true' : 'false'} onClick={() => setEdits((e) => ({ ...e, [k]: m.id }))}
-                style={{ height: 44, borderRadius: 10, font: 'inherit', fontSize: ex ? 13 : 14, fontWeight: 700, cursor: 'pointer', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
-                  ...(on ? { border: 'none', background: '#4A5A43', color: '#FFF' } : !m.id ? { border: '1px dashed #B9C2AC', background: 'transparent', color: '#5F6458' } : ex ? { border: '1px solid #E3E5DC', background: '#EFEFE8', color: '#7A7F72' } : { border: '1px solid #DDE2D3', background: '#FFF', color: '#4A5A43' }) }}>
-                {m.id === me.id ? m.name + ' (나)' : ex ? m.name + ' · 제외' : m.name}</button>;
+                style={{ height: 44, borderRadius: 10, font: 'inherit', fontSize: ex || clash ? 13 : 14, fontWeight: 700, cursor: 'pointer', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
+                  ...(on ? { border: 'none', background: '#4A5A43', color: '#FFF' } : !m.id ? { border: '1px dashed #B9C2AC', background: 'transparent', color: '#5F6458' } : ex || clash ? { border: '1px solid #E3E5DC', background: '#EFEFE8', color: '#7A7F72' } : { border: '1px solid #DDE2D3', background: '#FFF', color: '#4A5A43' }) }}>
+                {clash ? m.name + (cell.k.kind === 'we' ? ' · 평일' : ' · 주말') : m.id === me.id ? m.name + ' (나)' : ex ? m.name + ' · 제외' : m.name}</button>;
             })}
           </div>
+          {(() => { const w = duty[cell.k.key + '|' + curSlot]; const c = w && weekClash(duty, hol, w, cell.k.key, curSlot); return c ? <div role="alert" style={{ fontSize: 12, lineHeight: 1.45, color: '#A3361F', fontWeight: 700 }}>{nameOf(w)}님은 같은 주 {c} {cell.k.kind === 'we' ? '당번' : '주말 당번'}이기도 해요</div> : null; })()}
+          <div style={{ fontSize: 12, lineHeight: 1.45, color: '#5F6458' }}>{cell.k.skip ? '주말에 붙은 공휴일이라 순서 채우기에서 빠져요. 필요하면 직접 넣을 수 있어요.' : cell.k.kind === 'we' ? '"평일" 표시: 같은 주 월~금 당번인 사람' : '"주말" 표시: 같은 주 주말 당번인 사람'}</div>
         </div>
       )}
       <Btn theme="room" onClick={save} disabled={busy || !dirty}>{dirty ? `저장 (${dirty})` : '저장'}</Btn>

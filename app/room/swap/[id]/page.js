@@ -6,15 +6,30 @@ import { useAuth } from '../../../../lib/auth';
 import Guard from '../../../../lib/guard';
 import { notify } from '../../../../lib/notify';
 import { Page, Header, Card, Btn, Loading, Flash } from '../../../../lib/ui';
-import { dow, DOW, when } from '../../../../lib/date';
+import { dow, DOW, when, addDays } from '../../../../lib/date';
+import { weekClash } from '../../../../lib/room';
 
 const slotName = (d, s) => (s === 'am' ? '오전' : s === 'pm' ? '오후' : dow(d) === 6 ? '주말' : '공휴일');
 
 function Receive() {
   const { id } = useParams(); const router = useRouter();
   const { me, members, nameOf } = useAuth();
-  const [r, setR] = useState(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const [r, setR] = useState(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [warn, setWarn] = useState([]);
   useEffect(() => { supabase.from('swap_requests').select('*').eq('id', id).single().then(({ data }) => setR(data || false)); }, [id]);
+  // 수락하면 같은 주에 주말 당번과 평일 당번이 겹치는지 미리 안내 (막지는 않아요)
+  useEffect(() => {
+    if (!r || r.status !== '대기' || r.from_user === me.id) return;
+    const ds = [r.my_date, r.their_date].filter(Boolean).sort(); const a = addDays(ds[0], -10); const b = addDays(ds[ds.length - 1], 10);
+    Promise.all([supabase.from('duty').select('*').gte('date', a).lte('date', b), supabase.from('holidays').select('*').gte('date', a).lte('date', b)]).then(([{ data: d }, { data: h }]) => {
+      const duty = {}; (d || []).forEach((x) => { duty[x.date + '|' + x.slot] = x.user_id; });
+      const hol = {}; (h || []).forEach((x) => { hol[x.date] = x.name; });
+      const swap = r.mode === 'swap' && r.their_date;
+      duty[r.my_date + '|' + r.my_slot] = me.id; if (swap) duty[r.their_date + '|' + r.their_slot] = r.from_user;
+      const out = []; const c1 = weekClash(duty, hol, me.id, r.my_date, r.my_slot); if (c1) out.push([me.id, r.my_date, c1]);
+      const c2 = swap ? weekClash(duty, hol, r.from_user, r.their_date, r.their_slot) : null; if (c2) out.push([r.from_user, r.their_date, c2]);
+      setWarn(out);
+    });
+  }, [r, me.id]);
   if (r === null) return <Page theme="room"><Header title="교대 요청" back="/room" theme="room" /><Loading /></Page>;
   if (!r) return <Page theme="room"><Header title="교대 요청" back="/room" theme="room" /><p>요청을 찾을 수 없어요</p></Page>;
   const mineToAnswer = r.status === '대기' && r.from_user !== me.id && (!r.to_user || r.to_user === me.id);
@@ -48,6 +63,7 @@ function Receive() {
         {r.memo && <div style={{ fontSize: 14, lineHeight: 1.6, whiteSpace: 'pre-line', background: '#F1F3E8', borderRadius: 10, padding: 12 }}>{r.memo}</div>}
         {r.status !== '대기' && <div style={{ fontWeight: 700 }}>{r.status}{r.accepted_by ? ' · ' + nameOf(r.accepted_by) : ''}</div>}
       </Card>
+      {mineToAnswer && warn.map(([u, x, y]) => <div key={u} role="alert" style={{ background: '#F7E9B8', color: '#6B5310', borderRadius: 12, padding: '10px 12px', fontSize: 13, lineHeight: 1.5 }}>수락하면 {nameOf(u)}님이 같은 주에 평일과 주말 당번을 모두 맡게 돼요 ({[x, y].sort().join(', ')})</div>)}
       <Flash text={msg} />
       {mineToAnswer && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         <Btn theme="room" kind="secondary" onClick={reject}>{r.to_user ? '거절' : '넘기기'}</Btn>

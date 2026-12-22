@@ -93,7 +93,7 @@ function Room() {
             return (
               <div key={s} style={{ background: pm ? '#C9D3BC' : '#EEF0E8', color: pm ? '#3A4733' : '#4A5A43', borderRadius: 12, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, boxShadow: who === me.id ? 'inset 0 0 0 2px #9C86C4' : 'none' }}>
                 <span style={{ fontSize: 12 }}>{slotLabel(k, s)} · {SLOT_TIME[s]}</span>
-                <span style={{ fontSize: 20, fontWeight: 700 }}>{who ? nameOf(who) : '미정'}</span>
+                <span style={{ fontSize: 20, fontWeight: 700 }}>{who ? nameOf(who) : k.skip ? '편성 없음' : '미정'}</span>
                 <button type="button" onClick={() => markDone(s)} aria-pressed={d ? 'true' : 'false'} style={{ height: 36, border: 'none', borderRadius: 8, font: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: d ? '#FFFFFF' : '#4A5A43', color: d ? '#4A5A43' : '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                   {d ? <>{Icon.check('#4A5A43')}{hm(d.done_at)} {nameOf(d.user_id)}</> : '완료'}
                 </button>

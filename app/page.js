@@ -19,12 +19,12 @@ function Home() {
   useEffect(() => {
     const d = today();
     (async () => {
-      const { data: hols } = await supabase.from('holidays').select('*').eq('date', d);
+      const { data: hols } = await supabase.from('holidays').select('*').gte('date', addDays(d, -4)).lte('date', addDays(d, 4));
       const hol = {}; (hols || []).forEach((h) => { hol[h.date] = h.name; });
       const k = dayKind(d, hol);
       const { data } = await supabase.from('duty').select('*').eq('date', k.key);
       const by = {}; (data || []).forEach((r) => { by[r.slot] = r.user_id; });
-      setDuty(slotsOf(k).map((s) => slotLabel(k, s) + ' ' + (nameOf(by[s]) || '미정')).join(' · '));
+      setDuty(k.skip && !by.we ? '공휴일 · 편성 없음' : slotsOf(k).map((s) => slotLabel(k, s) + ' ' + (nameOf(by[s]) || '미정')).join(' · '));
       if (hasLab) {
         const { data: ev } = await supabase.from('lab_events').select('*').lte('date', d).or(`repeat.neq.none,date.eq.${d}`);
         const { data: ov } = await supabase.from('lab_event_overrides').select('*').eq('date', d);

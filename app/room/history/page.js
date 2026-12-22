@@ -16,7 +16,7 @@ function History() {
     Promise.all([
       supabase.from('duty').select('*').gte('date', addDays(from, -1)).lte('date', today()),
       supabase.from('feeding_done').select('*').gte('date', addDays(from, -1)),
-      supabase.from('holidays').select('*').gte('date', from),
+      supabase.from('holidays').select('*').gte('date', addDays(from, -4)),
       supabase.from('filter_changes').select('*').order('done_at', { ascending: false }).limit(60)
     ]).then(([a, b, c, e]) => setD({ duty: a.data || [], done: b.data || [], hol: c.data || [], filter: e.data || [] }));
   }, []);
@@ -35,7 +35,7 @@ function History() {
           <div style={{ fontSize: 13, fontWeight: 700 }}>{k.key}{k.kind === 'we' ? ' 주말' : ' (' + DOW[dow(day)] + ')'}{k.kind === 'hol' ? ' · ' + k.name : ''}</div>
           {slotsOf(k).map((s) => { const x = done(k.key, s); const w = who(k.key, s); const late = !x && !!w && (k.key < today() || s === 'am'); return (
             <div key={s} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-              <span><span style={{ color: '#5F6458' }}>{slotLabel(k, s)}</span> {nameOf(who(k.key, s)) || '미정'}</span>
+              <span><span style={{ color: '#5F6458' }}>{slotLabel(k, s)}</span> {nameOf(who(k.key, s)) || (k.skip ? '편성 없음' : '미정')}</span>
               <span style={{ fontWeight: 700, color: x ? '#4A5A43' : late ? '#B4472F' : '#5F6458' }}>{x ? '완료 ' + hm(x.done_at) + (x.user_id !== w ? ' · ' + nameOf(x.user_id) : '') : late ? '미완료' : w ? '대기' : '—'}</span>
             </div>); })}
         </div>))}</List>
