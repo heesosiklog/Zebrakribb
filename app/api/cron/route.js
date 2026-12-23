@@ -3,8 +3,8 @@ import { dayKind, slotsOf } from '../../../lib/room';
 import { expand, overrideMap, rotation, presentersOf } from '../../../lib/lab';
 
 // 정해진 시간에 보내는 알림
-//  - job=morning : 오늘 내 당번, 내일 내 발표, 내일 마감 (매일 아침)
-//  - job=tick    : 먹이 주기 미완료(오전은 11시, 오후·주말은 19시 이후), 장비 예약 30분 전 (10분마다 부르면 좋아요)
+//  - job=morning : 오늘 내 당번, 내일 내 발표 (매일 아침)
+//  - job=tick    : 먹이 주기 미완료(오전은 11시, 오후·주말은 19시 이후), 장비 예약 30분 전, 마감 전날 (10분마다 부르면 좋아요)
 // 같은 알림은 하루에 한 번만 보내요.
 const pad = (n) => String(n).padStart(2, '0');
 const kst = () => { const t = new Date(Date.now() + 9 * 3600 * 1000); return { d: t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate()), h: t.getUTCHours(), m: t.getUTCMinutes(), dow: t.getUTCDay() }; };
@@ -58,15 +58,19 @@ export async function GET(req) {
     }
   }
 
-  if (job === 'morning') {
-    // 내일 마감: 일정에서 고른 사람에게 (직접 고른 사람은 일정 알림을 꺼 두었어도)
-    const tmr = addDays(today, 1);
-    const { data: dl } = await db.from('lab_events').select('*').eq('type', '마감').eq('date', tmr);
+  if (job === 'tick' || job === 'morning') {
+    // 마감 전날: 일정에서 정한 시각(기본 09:00)이 지나면 한 번. 직접 고른 사람은 일정 알림을 꺼 두었어도 받아요.
+    // 늦은 밤 시각은 자정을 넘겨 확인될 수 있어 오늘·내일 마감을 함께 보고, 한 시간 안에만 보내요.
+    const { data: dl } = await db.from('lab_events').select('*').eq('type', '마감').gte('date', today).lte('date', addDays(today, 1));
     for (const e of dl || []) {
       const nt = (e.data || {}).notify; if (!nt || !nt.eve || nt.mode === 'none') continue;
+      const [h, m] = (nt.eveAt || '09:00').split(':').map(Number);
+      const eve = addDays(e.date, -1);
+      const late = (today === eve ? 0 : 1440) + now.h * 60 + now.m - (h * 60 + m);
+      if (late < 0 || late >= 60) continue;
       const pick = nt.mode === 'pick';
-      const who = (members || []).filter((m) => m.lab_access && (!pick || (nt.to || []).includes(m.id)));
-      n += await send(db, who, pick ? null : 'lab_event', 'lab', '마감 전날', `내일 마감이에요\n${e.title} (${tmr})`, `/lab/schedule?date=${tmr}&open=${encodeURIComponent(e.id + '@' + tmr)}`, today);
+      const who = (members || []).filter((x) => x.lab_access && (!pick || (nt.to || []).includes(x.id)));
+      n += await send(db, who, pick ? null : 'lab_event', 'lab', '마감 전날', `내일 마감이에요\n${e.title} (${e.date})`, `/lab/schedule?date=${e.date}&open=${encodeURIComponent(e.id + '@' + e.date)}`, eve);
     }
   }
 
