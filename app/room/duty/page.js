@@ -31,9 +31,11 @@ function Duty() {
     const { add, blocked, extra } = autoFill(future, duty, hol, members);
     setEdits((e) => ({ ...e, ...add }));
     const n = Object.keys(add).length;
+    const hd = future.filter((c) => c.k.skip && !duty[c.k.key + '|we']).map((c) => c.d.slice(5));
     show([n ? `빈 칸 ${n}개를 채웠어요. 저장을 눌러야 반영돼요.` : blocked.length ? '' : '채울 빈 칸이 없어요',
       extra ? `이어지는 ${extra.slice(0, 10)} 주말 당번(${nameOf(add[extra])})도 함께 정했어요.` : '',
-      blocked.length ? `${blocked.length}칸은 그 주에 겹치지 않는 사람이 없어 비워 뒀어요 (${blocked.map((k) => k.slice(5, 10)).join(', ')}).` : ''].filter(Boolean).join(' '));
+      blocked.length ? `${blocked.length}칸은 그 주에 겹치지 않는 사람이 없어 비워 뒀어요 (${blocked.map((k) => k.slice(5, 10)).join(', ')}).` : '',
+      hd.length ? `공휴일(${hd.join(', ')})은 비워 뒀어요. 필요하면 직접 넣어 주세요.` : ''].filter(Boolean).join(' '));
   };
   const save = async () => {
     setBusy(true);
@@ -80,7 +82,7 @@ function Duty() {
             })}
           </div>
           {(() => { const w = duty[cell.k.key + '|' + curSlot]; const c = w && weekClash(duty, hol, w, cell.k.key, curSlot); return c ? <div role="alert" style={{ fontSize: 12, lineHeight: 1.45, color: '#A3361F', fontWeight: 700 }}>{nameOf(w)}님은 같은 주 {c} {cell.k.kind === 'we' ? '당번' : '주말 당번'}이기도 해요</div> : null; })()}
-          <div style={{ fontSize: 12, lineHeight: 1.45, color: '#5F6458' }}>{cell.k.skip ? '주말에 붙은 공휴일이라 순서 채우기에서 빠져요. 필요하면 직접 넣을 수 있어요.' : cell.k.kind === 'we' ? '"평일" 표시: 같은 주 월~금 당번인 사람' : '"주말" 표시: 같은 주 주말 당번인 사람'}</div>
+          <div style={{ fontSize: 12, lineHeight: 1.45, color: '#5F6458' }}>{cell.k.skip ? '공휴일은 순서 채우기에서 빠져요. 당번이 필요하면 직접 넣어 주세요.' : cell.k.kind === 'we' ? '"평일" 표시: 같은 주 월~금 당번인 사람' : '"주말" 표시: 같은 주 주말 당번인 사람'}</div>
         </div>
       )}
       <Btn theme="room" onClick={save} disabled={busy || !dirty}>{dirty ? `저장 (${dirty})` : '저장'}</Btn>

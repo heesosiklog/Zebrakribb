@@ -67,7 +67,7 @@ export async function GET(req) {
       for (const s of due) {
         if ((done || []).some((x) => x.slot === s)) continue;
         const who = ((duty || []).find((x) => x.slot === s) || {}).user_id;
-        if (kind.skip && !who) continue; // 주말에 붙은 공휴일은 편성이 없어요
+        if (kind.skip && !who) continue; // 담당자를 넣지 않은 공휴일은 알리지 않아요
         const text = `${label[s]} 먹이 주기가 아직 완료되지 않았어요${who && byId[who] ? ' (' + byId[who].name + ')' : ''}`;
         n += await send(db, [...(who ? [byId[who]] : []), ...admins.filter((a) => a.id !== who)], 'feeding_miss', 'room', '먹이 주기 미완료', text, '/room', today);
       }
