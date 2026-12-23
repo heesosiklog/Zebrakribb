@@ -293,6 +293,40 @@ drop trigger if exists guard_agenda on public.lab_agenda;
 create trigger guard_agenda before update on public.lab_agenda
   for each row execute function public.guard_agenda();
 
+-- 일정 알림의 한마디: 쓴 사람과 받는 사람만 볼 수 있어요
+create table if not exists public.lab_event_msgs (
+  id bigint generated always as identity primary key,
+  thread uuid not null,                    -- lab_events.data.notify.thread
+  body text not null check (char_length(body) between 1 and 200),
+  recipients uuid[] not null default '{}',
+  author_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index if not exists lab_event_msgs_thread on public.lab_event_msgs (thread);
+alter table public.lab_event_msgs enable row level security;
+drop policy if exists "read" on public.lab_event_msgs;
+create policy "read" on public.lab_event_msgs for select using (public.has_lab() and (author_id = auth.uid() or auth.uid() = any (recipients)));
+drop policy if exists "insert" on public.lab_event_msgs;
+create policy "insert" on public.lab_event_msgs for insert with check (public.has_lab() and author_id = auth.uid());
+drop policy if exists "delete" on public.lab_event_msgs;
+create policy "delete" on public.lab_event_msgs for delete using (public.has_lab() and author_id = auth.uid());
+revoke all on public.lab_event_msgs from anon, authenticated;
+grant select, insert, delete on public.lab_event_msgs to authenticated;
+grant all on public.lab_event_msgs to service_role;
+
+-- 일정을 지우면 한마디도 지워요 (같은 묶음을 쓰는 일정이 남아 있으면 그대로)
+create or replace function public.clean_event_msgs() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from lab_event_msgs m where m.thread::text = old.data->'notify'->>'thread'
+    and not exists (select 1 from lab_events e where e.data->'notify'->>'thread' = old.data->'notify'->>'thread');
+  return null;
+end $$;
+revoke execute on function public.clean_event_msgs() from public, anon, authenticated;
+drop trigger if exists clean_event_msgs on public.lab_events;
+create trigger clean_event_msgs after delete on public.lab_events
+  for each row execute function public.clean_event_msgs();
+
 -- 발표 그룹: 적용 시작일마다 그룹 구성을 통째로 저장
 create table if not exists public.pgroup_configs (
   from_date date primary key,

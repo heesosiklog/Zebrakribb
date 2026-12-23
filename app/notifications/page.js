@@ -32,7 +32,7 @@ function Noti() {
               <span style={{ width: 8, height: 8, borderRadius: 4, marginTop: 7, flexShrink: 0, background: n.read ? 'transparent' : '#B4472F' }} />
               <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, flexGrow: 1 }}>
                 <span style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: '#7A6658' }}><span style={{ fontWeight: 700, padding: '2px 6px', borderRadius: 5, background: s[1], color: s[2] }}>{s[0]}</span>{n.kind}<span style={{ marginLeft: 'auto' }}>{g === '오늘' ? hm(n.created_at) : dateOf(n.created_at).slice(5)}</span></span>
-                <span style={{ fontSize: 14, fontWeight: n.read ? 400 : 700, lineHeight: 1.45 }}>{n.text}</span>
+                <span style={{ fontSize: 14, fontWeight: n.read ? 400 : 700, lineHeight: 1.45, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{n.text}</span>
               </span>
             </Row>); })}</List>
         </section>

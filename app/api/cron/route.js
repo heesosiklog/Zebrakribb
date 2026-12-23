@@ -3,13 +3,13 @@ import { dayKind, slotsOf } from '../../../lib/room';
 import { expand, overrideMap, rotation, presentersOf } from '../../../lib/lab';
 
 // 정해진 시간에 보내는 알림
-//  - job=morning : 오늘 내 당번, 내일 내 발표 (매일 아침)
+//  - job=morning : 오늘 내 당번, 내일 내 발표, 내일 마감 (매일 아침)
 //  - job=tick    : 먹이 주기 미완료(오전은 11시, 오후·주말은 19시 이후), 장비 예약 30분 전 (10분마다 부르면 좋아요)
 // 같은 알림은 하루에 한 번만 보내요.
 const pad = (n) => String(n).padStart(2, '0');
 const kst = () => { const t = new Date(Date.now() + 9 * 3600 * 1000); return { d: t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate()), h: t.getUTCHours(), m: t.getUTCMinutes(), dow: t.getUTCDay() }; };
 const addDays = (s, n) => { const t = new Date(s + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-const prefOn = (m, k) => !(m.prefs && m.prefs[k] === false);
+const prefOn = (m, k) => !k || !(m.prefs && m.prefs[k] === false);
 
 async function send(db, members, pref, space, kind, text, link, today) {
   const targets = members.filter((m) => m && !m.removed && prefOn(m, pref));
@@ -55,6 +55,18 @@ export async function GET(req) {
       const rot = (e.data || {}).pmode === 'rotate' ? rotation((ev || []).find((x) => x.id === e.id), ovm, cfg || [], tmr) : null;
       const p = presentersOf(e, rot, cfg || []);
       for (const u of p.presenters || []) if (byId[u] && byId[u].lab_access) n += await send(db, [byId[u]], 'pres', 'lab', '내 발표', `내일 ${(e.data || {}).meetKind || '미팅'} 발표 차례예요 (${e.start_time || '시간 미정'})`, `/lab/schedule?date=${tmr}`, today);
+    }
+  }
+
+  if (job === 'morning') {
+    // 내일 마감: 일정에서 고른 사람에게 (직접 고른 사람은 일정 알림을 꺼 두었어도)
+    const tmr = addDays(today, 1);
+    const { data: dl } = await db.from('lab_events').select('*').eq('type', '마감').eq('date', tmr);
+    for (const e of dl || []) {
+      const nt = (e.data || {}).notify; if (!nt || !nt.eve || nt.mode === 'none') continue;
+      const pick = nt.mode === 'pick';
+      const who = (members || []).filter((m) => m.lab_access && (!pick || (nt.to || []).includes(m.id)));
+      n += await send(db, who, pick ? null : 'lab_event', 'lab', '마감 전날', `내일 마감이에요\n${e.title} (${tmr})`, `/lab/schedule?date=${tmr}&open=${encodeURIComponent(e.id + '@' + tmr)}`, today);
     }
   }
 
