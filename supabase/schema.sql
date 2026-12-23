@@ -261,6 +261,38 @@ create table if not exists public.lab_event_overrides (
 );
 select public.zk_policies('lab_event_overrides', true, null);
 
+-- 미팅 안건 (공유·논의)
+create table if not exists public.lab_agenda (
+  id bigint generated always as identity primary key,
+  event_id bigint not null references public.lab_events(id) on delete cascade,
+  date date not null,                      -- 그 미팅 날짜 (반복 미팅은 날짜마다 따로)
+  kind text not null default '공유' check (kind in ('공유', '논의')),
+  text text not null,
+  detail text not null default '',
+  done boolean not null default false,
+  result text not null default '',         -- 논의 결론
+  from_date date,                          -- 앞 미팅에서 넘어온 날짜
+  author_id uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists lab_agenda_event_date on public.lab_agenda (event_id, date);
+select public.zk_policies('lab_agenda', true);
+
+-- 체크·결론·미팅 옮기기는 Lab 멤버 누구나, 안건 글은 올린 사람과 관리자만
+create or replace function public.guard_agenda() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_admin() and old.author_id is distinct from auth.uid()
+     and (new.kind is distinct from old.kind or new.text is distinct from old.text or new.detail is distinct from old.detail or new.author_id is distinct from old.author_id) then
+    raise exception '올린 사람과 관리자만 고칠 수 있어요';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.guard_agenda() from public, anon, authenticated;
+drop trigger if exists guard_agenda on public.lab_agenda;
+create trigger guard_agenda before update on public.lab_agenda
+  for each row execute function public.guard_agenda();
+
 -- 발표 그룹: 적용 시작일마다 그룹 구성을 통째로 저장
 create table if not exists public.pgroup_configs (
   from_date date primary key,

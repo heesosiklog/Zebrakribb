@@ -7,7 +7,8 @@ import Guard from '../../lib/guard';
 import { Page, Header, Tag, Icon } from '../../lib/ui';
 import { loadLab, isLow, chipLabel } from '../../lib/labdata';
 import { presentersOf } from '../../lib/lab';
-import { monthGrid, today, ym, pad, dow } from '../../lib/date';
+import { loadAgenda, agendaHref } from '../../lib/agenda';
+import { monthGrid, addDays, today, ym, pad, dow } from '../../lib/date';
 import { noticeWhen } from '../../lib/room';
 import { tagColor } from '../../lib/theme';
 
@@ -20,6 +21,10 @@ function Lab() {
   const [notice, setNotice] = useState(null);
   const [res, setRes] = useState([]);
   const [sel, setSel] = useState(today());
+  const [meet, setMeet] = useState(null); // 다음 랩미팅 {occ, items}
+  useEffect(() => {
+    loadLab(today(), addDays(today(), 60)).then(async (l) => { const occ = l.list.find((e) => e.type === '미팅' && e.data.meetKind === '랩미팅'); if (occ) setMeet({ occ, items: await loadAgenda(occ.id, occ.date) }); }).catch(() => {});
+  }, []);
   useEffect(() => {
     supabase.from('lab_notices').select('*').or(`date.gte.${today()},date.is.null`).order('created_at', { ascending: false }).limit(1).then(({ data }) => setNotice((data || [])[0] || null));
     supabase.from('lab_resources').select('id,name,qty,low_at,order_info,category').then(({ data }) => setRes(data || []));
@@ -38,6 +43,11 @@ function Lab() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontSize: 12, fontWeight: 700, color: '#6B5240' }}>공지사항</div><Link href="/lab/notices" style={{ fontSize: 12, color: '#6B5240', padding: '6px 0 6px 8px' }}>전체 보기</Link></div>
         {notice ? <Link href={`/lab/notices/${notice.id}`} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', textDecoration: 'none' }}><Tag k={notice.kind} /><span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}><span style={{ fontSize: 14, fontWeight: 700 }}>{notice.title}</span><span style={{ fontSize: 12, color: '#7A6658' }}>{[noticeWhen(notice), notice.body.split('\n')[0]].filter(Boolean).join(' · ').slice(0, 70)}</span></span></Link> : <div style={{ fontSize: 13, color: '#7A6658' }}>새 공지가 없어요</div>}
       </div>
+      {meet && <Link href={agendaHref(meet.occ)} style={{ background: '#FFFFFF', borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', gap: 10, textDecoration: 'none' }}>
+        <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><span style={{ fontSize: 14, fontWeight: 700 }}>{meet.occ.date === td ? '오늘 랩미팅' : '다음 랩미팅'}</span><span style={{ fontSize: 13, color: '#7A6658' }}>{meet.occ.date}{meet.occ.start_time ? ' ' + meet.occ.start_time : ''}</span></span>
+        {meet.items.length > 0 && <span style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>{meet.items.slice(0, 3).map((x) => <span key={x.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}><Tag k={x.kind} /><span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: x.done ? '#7A6658' : 'inherit' }}>{x.text}</span></span>)}</span>}
+        <span style={{ height: 44, borderRadius: 10, background: '#F7EDE8', color: '#6B5240', fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{meet.items.length ? `안건 ${meet.items.length}건 보기 · 적기` : '안건 적기'}</span>
+      </Link>}
       <nav aria-label="메뉴" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
         <Link href="/lab/notices" style={tile}>{ic(Icon.mega('#6B5240'))}<span>공지사항</span></Link>
         <Link href="/lab/schedule" style={tile}>{ic(Icon.cal('#6B5240'))}<span>일정</span></Link>
