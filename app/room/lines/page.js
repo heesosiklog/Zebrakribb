@@ -10,8 +10,8 @@ function Lines() {
   const { me, nameOf } = useAuth();
   const [rows, setRows] = useState(null);
   const [who, setWho] = useState('me'); const [kind, setKind] = useState('전체'); const [q, setQ] = useState('');
-  const [sort, setSort] = useState('desc');
-  useEffect(() => { try { if (localStorage.getItem('zk-lines-sort') === 'asc') setSort('asc'); } catch (e) {} }, []);
+  const [sort, setSort] = useState('asc');
+  useEffect(() => { try { if (localStorage.getItem('zk-lines-sort') === 'desc') setSort('desc'); } catch (e) {} }, []);
   const pickSort = (v) => { setSort(v); try { localStorage.setItem('zk-lines-sort', v); } catch (e) {} };
   useEffect(() => { supabase.from('fish_lines').select('*').order('tag', { ascending: false }).then(({ data }) => setRows(data || [])); }, []);
   const s = q.trim().toLowerCase();
