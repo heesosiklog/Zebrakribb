@@ -75,17 +75,16 @@ export async function GET(req) {
   }
 
   if (job === 'tick' || job === 'morning') {
-    // 먹이 주기 미완료
+    // 먹이 주기 미완료: 그 시간 담당자에게만 보내요 (관리자에게는 따로 안 가요)
     const due = slots.filter((s) => (s === 'am' && now.h >= 11) || (s !== 'am' && now.h >= 19));
     if (due.length) {
       const [{ data: duty }, { data: done }] = await Promise.all([db.from('duty').select('*').eq('date', dutyKey), db.from('feeding_done').select('*').eq('date', dutyKey)]);
-      const admins = (members || []).filter((m) => m.is_admin);
       for (const s of due) {
         if ((done || []).some((x) => x.slot === s)) continue;
         const who = ((duty || []).find((x) => x.slot === s) || {}).user_id;
-        if (kind.skip && !who) continue; // 담당자를 넣지 않은 공휴일은 알리지 않아요
-        const text = `${label[s]} 먹이 주기가 아직 완료되지 않았어요${who && byId[who] ? ' (' + byId[who].name + ')' : ''}`;
-        n += await send(db, [...(who ? [byId[who]] : []), ...admins.filter((a) => a.id !== who)], 'feeding_miss', 'room', '먹이 주기 미완료', text, '/room', today);
+        if (!who || !byId[who]) continue; // 담당자가 없는 칸은 알리지 않아요
+        const text = `${label[s]} 먹이 주기가 아직 완료되지 않았어요`;
+        n += await send(db, [byId[who]], 'feeding_miss', 'room', '먹이 주기 미완료', text, '/room', today);
       }
     }
     // 장비 예약 30분 전
