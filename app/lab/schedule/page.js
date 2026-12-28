@@ -34,11 +34,20 @@ function Schedule() {
   const occ = lab && open ? lab.list.find((e) => e.key === open) : null;
   const dayList = byDay[sel] || [];
   const wkList = lab ? lab.list.filter((e) => e.type === '장비 예약' && e.data.equip === eq && e.date >= wk && e.date < addDays(wk, 7)) : [];
-  const closeForm = (date) => { setForm(null); setOpen(null); if (date) { setSel(date); const t = parse(date); setMo({ y: t.getFullYear(), m: t.getMonth() }); } reload(); };
+  // 등록·수정 화면을 열면 기록을 하나 넣어, 휴대폰 뒤로가기로도 일정 화면에 돌아오게 해요
+  const inForm = !!form;
+  useEffect(() => {
+    if (!inForm) return;
+    window.history.pushState({ ...window.history.state }, '');
+    const pop = () => setForm(null);
+    window.addEventListener('popstate', pop); return () => window.removeEventListener('popstate', pop);
+  }, [inForm]);
+  const leaveForm = () => window.history.back();
+  const closeForm = (date) => { leaveForm(); setForm(null); setOpen(null); if (date) { setSel(date); const t = parse(date); setMo({ y: t.getFullYear(), m: t.getMonth() }); } reload(); };
   if (form) return (
     <Page theme="lab">
-      <Header title={form.occ ? '일정 수정' : '일정 등록'} theme="lab" right={null} />
-      {lab && <EventForm occ={form.occ} date={form.date} type={form.type} preset={form.preset} lab={lab} onDone={closeForm} onCancel={() => setForm(null)} />}
+      <Header title={form.occ ? '일정 수정' : '일정 등록'} theme="lab" onBack={leaveForm} />
+      {lab && <EventForm occ={form.occ} date={form.date} type={form.type} preset={form.preset} lab={lab} onDone={closeForm} onCancel={leaveForm} />}
     </Page>
   );
   return (
