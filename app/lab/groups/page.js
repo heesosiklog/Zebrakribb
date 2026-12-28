@@ -4,7 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../lib/auth';
 import Guard from '../../../lib/guard';
-import { Page, Header, Card, Btn, Field, Input, Flash, useFlash, Section, List, Confirm } from '../../../lib/ui';
+import { Page, Header, Card, Btn, Field, Input, Flash, useFlash, Section, List, Confirm, DateInput } from '../../../lib/ui';
 import { groupsAt, nextGroupName } from '../../../lib/lab';
 import { today } from '../../../lib/date';
 
@@ -56,7 +56,7 @@ function Groups() {
         </div>
       </Card>}
       {unassigned.length > 0 && <div style={{ background: '#F7E9B8', color: '#6B5310', borderRadius: 12, padding: '10px 12px', fontSize: 13, lineHeight: 1.5 }}>그룹 없는 Lab 멤버: {unassigned.map((m) => m.name).join(', ')}</div>}
-      <Field label="적용 시작일" hint="이 날 미팅부터 새 구성으로 발표해요. 순서는 직전 발표 그룹의 다음 그룹부터 이어져요."><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+      <Field label="적용 시작일" hint="이 날 미팅부터 새 구성으로 발표해요. 순서는 직전 발표 그룹의 다음 그룹부터 이어져요."><DateInput theme="lab" label="적용 시작일" value={from} onChange={(v) => setFrom(v)} clearable={false} /></Field>
       <Btn theme="lab" onClick={save}>저장</Btn>
       {scheduled.length > 0 && <Section title="예정된 변경"><List>{scheduled.map((c) => (
         <div key={c.from_date} style={{ background: '#FFF', borderRadius: 14, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>

@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '../../../../lib/supabase';
 import { useAuth } from '../../../../lib/auth';
 import Guard from '../../../../lib/guard';
-import { Page, Header, Field, Input, Area, Chips, Btn, Card, Sheet, List, Row, Tag, MemberChips } from '../../../../lib/ui';
+import { Page, Header, Field, Input, Area, Chips, Btn, Card, Sheet, List, Row, Tag, MemberChips, DateInput } from '../../../../lib/ui';
 
 function Pick({ open, onClose, onPick, lines, nameOf, members, meId, title }) {
   const [who, setWho] = useState('all'); const [q, setQ] = useState('');
@@ -69,7 +69,7 @@ function Write() {
       <Field label="계통 이름" required error={err}><Input value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="예: Tg(mpeg1:EGFP)" /></Field>
       <Field label="종류"><Chips theme="room" value={f.kind} onChange={(v) => set('kind', v)} options={['Tg', 'Mutant', 'WT'].map((k) => ({ v: k, l: k, tag: k }))} /></Field>
       <Field label="유전자형"><Input value={f.genotype} onChange={(e) => set('genotype', e.target.value)} /></Field>
-      <Field label="출생일"><Input type="date" value={f.dob} onChange={(e) => set('dob', e.target.value)} /></Field>
+      <Field label="출생일"><DateInput theme="room" label="출생일" value={f.dob} onChange={(v) => set('dob', v)} /></Field>
       <Field label={`개체 수 (합계 ${num(f.female) + num(f.male)})`}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>♀<Input inputMode="numeric" value={f.female} onChange={(e) => set('female', e.target.value)} aria-label="암컷 수" /></label>

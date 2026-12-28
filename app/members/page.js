@@ -6,7 +6,7 @@ import Guard from '../../lib/guard';
 import { notify } from '../../lib/notify';
 import { groupsAt } from '../../lib/lab';
 import { today, addDays } from '../../lib/date';
-import { Page, Header, Switch, SwitchRow, Sheet, Btn, Flash, useFlash, Input, Chips } from '../../lib/ui';
+import { Page, Header, Switch, SwitchRow, Sheet, Btn, Flash, useFlash, Input, Chips, DateInput } from '../../lib/ui';
 
 function Members() {
   const { me, allMembers, refresh } = useAuth();
@@ -98,7 +98,7 @@ function Members() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '8px 0 4px' }}>
                 <div style={{ fontSize: 13, fontWeight: 700 }}>빼 두는 기간</div>
                 <Chips value={S.no_duty_until ? 'until' : ''} onChange={(v) => upd(S, { no_duty_until: v ? (S.no_duty_until || addDays(today(), 30)) : null })} options={[{ v: '', l: '기한 없이' }, { v: 'until', l: '날짜까지' }]} />
-                {S.no_duty_until && <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}><span style={{ color: '#7A6658', flexShrink: 0 }}>마지막 날</span><Input type="date" min={today()} value={S.no_duty_until} onChange={(e) => e.target.value && upd(S, { no_duty_until: e.target.value })} /></label>}
+                {S.no_duty_until && <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}><span style={{ color: '#7A6658', flexShrink: 0 }}>마지막 날</span><DateInput theme="home" min={today()} label="마지막 날" value={S.no_duty_until} onChange={(v) => v && upd(S, { no_duty_until: v })} clearable={false} /></div>}
                 <div style={{ fontSize: 12, color: '#7A6658', lineHeight: 1.45 }}>{S.no_duty_until ? S.no_duty_until + '까지 빠지고, 다음 날부터 자동으로 당번 순서에 다시 들어가요.' : '다시 끌 때까지 계속 빠져 있어요. 휴학·출장처럼 기간이 정해져 있으면 "날짜까지"를 고르세요.'}</div>
               </div>
             )}

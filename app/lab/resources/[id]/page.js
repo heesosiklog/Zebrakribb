@@ -5,7 +5,7 @@ import { supabase } from '../../../../lib/supabase';
 import { useAuth } from '../../../../lib/auth';
 import Guard from '../../../../lib/guard';
 import { notify } from '../../../../lib/notify';
-import { Page, Header, Card, Tag, Info, MoreMenu, Confirm, Loading, Links, Section, Btn, Input, Field, Area, SwitchRow, Sheet, Flash, useFlash } from '../../../../lib/ui';
+import { Page, Header, Card, Tag, Info, MoreMenu, Confirm, Loading, Links, Section, Btn, Input, Field, Area, SwitchRow, Sheet, Flash, useFlash, DateInput } from '../../../../lib/ui';
 import { isLow, STOCK_CATS } from '../../../../lib/labdata';
 import { today, addDays, when } from '../../../../lib/date';
 
@@ -97,7 +97,7 @@ function Detail() {
       <Sheet open={!!req} onClose={() => setReq(null)} title="주문 요청">
         {req && <>
           <Field label="주문 수량"><Input value={req.amount} onChange={(e) => setReq({ ...req, amount: e.target.value })} placeholder="예: 2개, 1 box" /></Field>
-          <Field label="필요한 날"><Input type="date" value={req.need} onChange={(e) => setReq({ ...req, need: e.target.value })} /></Field>
+          <Field label="필요한 날"><DateInput theme="lab" label="필요한 날" value={req.need} onChange={(v) => setReq({ ...req, need: v })} /></Field>
           <Field label="메모"><Area rows={2} style={{ minHeight: 70 }} value={req.memo} onChange={(e) => setReq({ ...req, memo: e.target.value })} /></Field>
           <SwitchRow theme="lab" label="공지사항에 '요청'으로 올리기" help="필요한 날이 공지의 기한이 돼요" on={req.notice} onChange={(v) => setReq({ ...req, notice: v })} />
           <Btn theme="lab" onClick={sendReq}>요청 보내기</Btn>

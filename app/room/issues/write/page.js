@@ -5,7 +5,7 @@ import { supabase } from '../../../../lib/supabase';
 import { useAuth } from '../../../../lib/auth';
 import Guard from '../../../../lib/guard';
 import { notify } from '../../../../lib/notify';
-import { Page, Header, Field, Input, Area, Chips, Btn, SwitchRow, Card, Attach, TimeInput } from '../../../../lib/ui';
+import { Page, Header, Field, Input, Area, Chips, Btn, SwitchRow, Card, Attach, TimeInput, DateInput } from '../../../../lib/ui';
 import { today, nowHM, pad } from '../../../../lib/date';
 
 const KINDS = ['누수', '장비 고장', '수질', '기타'];
@@ -45,7 +45,7 @@ function Write() {
         <Field label="그 밖의 값"><Input value={f.water.other} onChange={w('other')} placeholder="예: 암모니아 0.5 ppm" /></Field>
       </Card>}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <Field label="발견 일자"><Input type="date" value={f.d} onChange={(e) => set('d', e.target.value)} /></Field>
+        <Field label="발견 일자"><DateInput theme="room" label="발견 일자" value={f.d} onChange={(v) => set('d', v)} clearable={false} /></Field>
         <Field label="시간"><TimeInput theme="room" label="시간" value={f.t} onChange={(v) => set('t', v)} /></Field>
       </div>
       <Field label="위치"><Input value={f.location} onChange={(e) => set('location', e.target.value)} placeholder="예: 3번 랙 2층" /></Field>

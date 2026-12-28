@@ -5,7 +5,7 @@ import { supabase } from '../../../../lib/supabase';
 import { useAuth } from '../../../../lib/auth';
 import { today } from '../../../../lib/date';
 import Guard from '../../../../lib/guard';
-import { Page, Header, Field, Input, Area, Chips, Btn, Card, LinksEditor, cleanLinks, SwitchRow } from '../../../../lib/ui';
+import { Page, Header, Field, Input, Area, Chips, Btn, Card, LinksEditor, cleanLinks, SwitchRow, DateInput } from '../../../../lib/ui';
 
 const CATS = ['항체', '시약·키트', '소모품', '세포주·균주', '프로토콜'];
 const UNIT = { '항체': 'µL', '시약·키트': '개', '소모품': '개', '세포주·균주': '바이알' };
@@ -52,7 +52,7 @@ function Write() {
         <Field label="구분"><Chips theme="lab" value={f.extra.kind || '세포주'} onChange={(v) => x('kind', v)} options={['세포주', '균주']} /></Field>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <Field label="계대"><Input value={f.extra.passage || ''} onChange={(e) => x('passage', e.target.value)} placeholder="P12" /></Field>
-          <Field label="동결 날짜"><Input type="date" value={f.extra.frozen || ''} onChange={(e) => x('frozen', e.target.value)} /></Field>
+          <Field label="동결 날짜"><DateInput theme="lab" label="동결 날짜" value={f.extra.frozen || ''} onChange={(v) => x('frozen', v)} /></Field>
         </div>
         <Field label="배양 조건"><Input value={f.extra.culture || ''} onChange={(e) => x('culture', e.target.value)} placeholder="RPMI 1640 + 10% FBS, 37°C" /></Field>
       </>}
@@ -78,7 +78,7 @@ function Write() {
       {c === '프로토콜' && <>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
           <Field label="작성자"><Input value={writer} onChange={(e) => x('writer', e.target.value)} /></Field>
-          <Field label="작성일자"><Input type="date" value={written} onChange={(e) => x('written', e.target.value)} /></Field>
+          <Field label="작성일자"><DateInput theme="lab" label="작성일자" value={written} onChange={(v) => x('written', v)} /></Field>
         </div>
         <Field label="참고 링크" error={linkErr}><LinksEditor value={f.extra.links} onChange={(v) => { setLinkErr(''); x('links', v); }} /></Field>
         <Field label="나스 위치"><Input value={f.extra.nas || ''} onChange={(e) => x('nas', e.target.value)} placeholder="예: 프로토콜/Zebrafish/파일 이름" /></Field>
