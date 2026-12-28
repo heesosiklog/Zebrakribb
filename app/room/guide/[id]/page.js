@@ -4,7 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '../../../../lib/supabase';
 import { useAuth } from '../../../../lib/auth';
 import Guard from '../../../../lib/guard';
-import { Page, Header, Card, Tag, MoreMenu, Confirm, Loading, Files, Section } from '../../../../lib/ui';
+import { Page, Header, Card, Tag, MoreMenu, Confirm, Loading, Files, Section, NumberedRows, Empty } from '../../../../lib/ui';
 
 function Detail() {
   const { id } = useParams(); const router = useRouter();
@@ -39,7 +39,7 @@ function Detail() {
         {(d.steps || []).length > 0 && <Section title="주는 방법"><Card>{ol(d.steps)}</Card></Section>}
         {d.caution && <div style={{ background: '#F7E9B8', color: '#6B5310', borderRadius: 14, padding: 14, whiteSpace: 'pre-line', lineHeight: 1.6 }}><b>주의사항</b><br />{d.caution}</div>}
       </>}
-      {x.category === '이용 규칙' && <Card>{ol(d.rules || [])}</Card>}
+      {x.category === '이용 규칙' && ((d.rules || []).length ? <NumberedRows theme="room" items={d.rules} /> : <Empty text="아직 적힌 규칙이 없어요" />)}
       {x.category === '장비·수질' && <>
         {(d.table || []).length > 0 && <Section title="기준값"><Card style={{ gap: 0, padding: '6px 16px' }}>{d.table.map((r, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 0.6fr', gap: 8, padding: '10px 0', borderBottom: '1px solid #F1F3E8', fontSize: 14 }}><b>{r.item}</b><span>{r.range}</span><span style={{ color: '#5F6458' }}>{r.unit}</span></div>)}</Card></Section>}
         {(d.steps || []).length > 0 && <Section title="사용 순서"><Card>{ol(d.steps)}</Card></Section>}

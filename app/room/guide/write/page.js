@@ -30,7 +30,7 @@ function Write() {
   if (!d) return null;
   const set = (k, v) => setD((x) => ({ ...x, [k]: v }));
   const save = async () => {
-    const t = cat === '먹이 주기' ? TARGET[d.target].split(',')[0] + ' 먹이 주기' : title.trim();
+    const t = cat === '먹이 주기' ? TARGET[d.target].split(',')[0] + ') 먹이 주기' : title.trim();
     if (!t) { setErr('제목을 입력해 주세요'); return; }
     setBusy(true);
     const clean = { ...d };
@@ -81,7 +81,7 @@ function Write() {
         <Field label="사진"><Attach theme="room" photosOnly value={files} onChange={setFiles} folder="guide" /></Field>
         {err && <div role="alert" style={{ color: '#A3361F', fontSize: 13 }}>{err}</div>}
       </>}
-      {cat === '이용 규칙' && <Field label="규칙 (한 줄씩)"><LinesEditor value={d.rules} onChange={(v) => set('rules', v)} /></Field>}
+      {cat === '이용 규칙' && <Field label="규칙 (한 줄씩)" hint="왼쪽 ≡ 를 끌면 순서를 바꿀 수 있어요"><LinesEditor sortable value={d.rules} onChange={(v) => set('rules', v)} /></Field>}
       {cat === '장비·수질' && <>
         <Field label="기준값">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
