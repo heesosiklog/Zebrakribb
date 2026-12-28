@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../lib/auth';
 import Guard from '../../../lib/guard';
-import { Page, Header, Btn, Flash, useFlash, Input, Switch } from '../../../lib/ui';
+import { Page, Header, Btn, Flash, useFlash, Input, Switch, Confirm } from '../../../lib/ui';
 import { DutyCalendar, loadDuty } from '../../../lib/dutycal';
 import { dutyMonth, slotsOf, slotLabel, autoFill, weekClash, SLOT_TIME } from '../../../lib/room';
 import { today } from '../../../lib/date';
@@ -16,6 +16,7 @@ function Duty() {
   const [edits, setEdits] = useState({}); // 'key|slot' -> uid | ''
   const [holEdits, setHolEdits] = useState({}); // date -> name | null
   const [sel, setSel] = useState(null); const [slot, setSlot] = useState('am');
+  const [clr, setClr] = useState(false); // 전체 지우기 확인 창
   const [flash, show] = useFlash(); const [busy, setBusy] = useState(false);
   useEffect(() => { loadDuty(supabase, ym.y, ym.m, 70).then(setBase); setEdits({}); setHolEdits({}); setSel(null); }, [ym.y, ym.m]);
   const hol = { ...base.hol }; Object.entries(holEdits).forEach(([d, n]) => { if (n === null) delete hol[d]; else hol[d] = n; });
@@ -37,13 +38,22 @@ function Duty() {
       blocked.length ? `${blocked.length}칸은 그 주에 겹치지 않는 사람이 없어 비워 뒀어요 (${blocked.map((k) => k.slice(5, 10)).join(', ')}).` : '',
       hd.length ? `공휴일(${hd.join(', ')})은 비워 뒀어요. 필요하면 직접 넣어 주세요.` : ''].filter(Boolean).join(' '));
   };
+  // 전체 지우기: 보고 있는 달의 오늘부터. 지난 당번은 기록에 쓰이니 남기고, 저장을 눌러야 실제로 지워져요
+  const clearKeys = cells.filter((c) => c && c.end >= today()).flatMap((c) => ['am', 'pm', 'we'].map((s) => c.k.key + '|' + s)).filter((k) => duty[k]);
+  const clearAll = () => {
+    setEdits((e) => { const n = { ...e }; clearKeys.forEach((k) => { if (base.duty[k]) n[k] = ''; else delete n[k]; }); return n; });
+    setClr(false); show(`당번 ${clearKeys.length}칸을 비웠어요. 새로 편성한 뒤 저장을 눌러야 반영돼요.`);
+  };
+  const undo = () => { setEdits({}); setHolEdits({}); show('저장하기 전 상태로 되돌렸어요'); };
   const save = async () => {
-    setBusy(true);
+    setBusy(true); const errs = [];
+    const run = async (q) => { const { error } = await q; if (error) errs.push(error.message); };
     const up = []; const del = [];
     Object.entries(edits).forEach(([k, v]) => { const [date, s] = k.split('|'); if (v) up.push({ date, slot: s, user_id: v }); else del.push({ date, s }); });
-    if (up.length) await supabase.from('duty').upsert(up);
-    for (const x of del) await supabase.from('duty').delete().eq('date', x.date).eq('slot', x.s);
-    for (const [d, n] of Object.entries(holEdits)) { if (n === null) await supabase.from('holidays').delete().eq('date', d); else await supabase.from('holidays').upsert({ date: d, name: n || '공휴일' }); }
+    if (up.length) await run(supabase.from('duty').upsert(up));
+    for (const s of ['am', 'pm', 'we']) { const ds = del.filter((x) => x.s === s).map((x) => x.date); if (ds.length) await run(supabase.from('duty').delete().eq('slot', s).in('date', ds)); }
+    for (const [d, n] of Object.entries(holEdits)) { if (n === null) await run(supabase.from('holidays').delete().eq('date', d)); else await run(supabase.from('holidays').upsert({ date: d, name: n || '공휴일' })); }
+    if (errs.length) { setBusy(false); show('일부를 저장하지 못했어요. 저장을 다시 눌러 주세요. (' + errs[0] + ')'); return; }
     setBusy(false); setEdits({}); setHolEdits({}); loadDuty(supabase, ym.y, ym.m, 70).then(setBase);
     show('저장했어요 · Room 달력에 반영돼요');
   };
@@ -52,7 +62,10 @@ function Duty() {
     <Page theme="room">
       <Header title="당번 편성" back="/room" theme="room" right={<span style={{ fontSize: 12, fontWeight: 700, padding: '4px 8px', borderRadius: 6, background: '#D9C8F0', color: '#3E3357' }}>관리자</span>} />
       <div style={{ background: '#FFFFFF', borderRadius: 18, padding: '12px 10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <Btn theme="room" kind="dashed" onClick={fill} style={{ height: 40, fontSize: 13, margin: '0 6px' }}>빈 날짜를 순서대로 채우기</Btn>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.7fr) minmax(0, 1fr)', gap: 8, margin: '0 6px' }}>
+          <Btn theme="room" kind="dashed" onClick={fill} disabled={busy} style={{ height: 44, fontSize: 13, padding: 0 }}>빈 날짜를 순서대로 채우기</Btn>
+          <Btn theme="room" kind="dangerOutline" onClick={() => setClr(true)} disabled={busy || !clearKeys.length} style={{ height: 44, fontSize: 13, padding: 0 }}>전체 지우기</Btn>
+        </div>
         {exNotes.map((m) => <div key={m.id} style={{ margin: '0 6px', display: 'flex', gap: 6, fontSize: 12, color: '#5F6458', lineHeight: 1.45 }}><span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 5, background: '#EFEFE8' }}>당번 제외</span><span>{m.name} · {m.no_duty_until ? m.no_duty_until + '까지 순서 채우기에서 건너뛰어요 (그 뒤엔 자동으로 다시 들어가요)' : '순서 채우기에서 건너뛰어요'}. 직접 넣을 수는 있어요.</span></div>)}
         <DutyCalendar y={ym.y} m={ym.m} duty={duty} hol={hol} meId={me.id} nameOf={nameOf} selected={sel} onPick={(c) => { setSel(c.d); setSlot(slotsOf(c.k)[0]); }}
           onMonth={(n) => { if (dirty && !confirm('저장하지 않은 변경이 있어요. 다른 달로 갈까요?')) return; const t = new Date(ym.y, ym.m + n, 1); setYm({ y: t.getFullYear(), m: t.getMonth() }); }} />
@@ -85,7 +98,9 @@ function Duty() {
           <div style={{ fontSize: 12, lineHeight: 1.45, color: '#5F6458' }}>{cell.k.skip ? '공휴일은 순서 채우기에서 빠져요. 당번이 필요하면 직접 넣어 주세요.' : cell.k.kind === 'we' ? '"평일" 표시: 같은 주 월~금 당번인 사람' : '"주말" 표시: 같은 주 주말 당번인 사람'}</div>
         </div>
       )}
+      {dirty > 0 && <Btn theme="room" kind="secondary" onClick={undo} disabled={busy}>되돌리기</Btn>}
       <Btn theme="room" onClick={save} disabled={busy || !dirty}>{dirty ? `저장 (${dirty})` : '저장'}</Btn>
+      <Confirm open={clr} title={`${ym.y}-${String(ym.m + 1).padStart(2, '0')} 당번을 모두 지울까요?`} body={`오늘부터 이 달 끝까지 ${clearKeys.length}칸을 비워요. 직접 넣은 당번도 함께 지워져요.\n지난 날짜의 당번과 공휴일 표시는 그대로예요.\n저장을 누르기 전에는 되돌릴 수 있어요.`} okLabel="전체 지우기" onCancel={() => setClr(false)} onOk={clearAll} />
     </Page>
   );
 }

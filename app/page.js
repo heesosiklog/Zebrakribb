@@ -26,8 +26,8 @@ function Home() {
       const by = {}; (data || []).forEach((r) => { by[r.slot] = r.user_id; });
       setDuty(k.skip && !by.we ? '공휴일 · 편성 없음' : slotsOf(k).map((s) => slotLabel(k, s) + ' ' + (nameOf(by[s]) || '미정')).join(' · '));
       if (hasLab) {
-        const { data: ev } = await supabase.from('lab_events').select('*').lte('date', d).or(`repeat.neq.none,date.eq.${d}`);
-        const { data: ov } = await supabase.from('lab_event_overrides').select('*').eq('date', d);
+        const { data: ev } = await supabase.from('lab_events').select('*').lte('date', d).or(`repeat.neq.none,date.eq.${d},data->>end_date.gte.${d}`);
+        const { data: ov } = await supabase.from('lab_event_overrides').select('*').lte('date', d);
         setLabCount(expand(ev || [], overrideMap(ov), d, d).length);
       }
     })();

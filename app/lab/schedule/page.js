@@ -6,7 +6,7 @@ import Guard from '../../../lib/guard';
 import { Page, Header, Tabs, Chips, Tag, Fab, Sheet, Icon, Row, List, Empty, Btn } from '../../../lib/ui';
 import { EventForm, EventDetail, EquipGrid, TYPES } from '../../../lib/labui';
 import { loadLab, chipLabel } from '../../../lib/labdata';
-import { presentersOf, overnight, repeatLabel } from '../../../lib/lab';
+import { presentersOf, overnight, groupByDay, spanLanes, barPart, isSpan, endOf, spanDays } from '../../../lib/lab';
 import { monthGrid, today, ym, pad, dow, DOW, parse, addDays, mondayOf } from '../../../lib/date';
 import { tagColor } from '../../../lib/theme';
 
@@ -28,7 +28,9 @@ function Schedule() {
   useEffect(() => { reload(); }, [reload]);
   const cells = monthGrid(mo.y, mo.m); const td = today();
   const list = lab ? lab.list.filter((e) => type === '전체' || e.type === type) : [];
-  const byDay = {}; list.forEach((e) => { (byDay[e.date] = byDay[e.date] || []).push(e); });
+  const mFrom = ym(mo.y, mo.m) + '-01'; const mTo = ym(mo.y, mo.m) + '-' + pad(new Date(mo.y, mo.m + 1, 0).getDate());
+  const byDay = groupByDay(list, mFrom, mTo); const lanes = spanLanes(list);
+  const laneN = Math.min(2, Math.max(0, ...Object.values(lanes).map((x) => x + 1))); // 이 달에 필요한 막대 줄 수
   const occ = lab && open ? lab.list.find((e) => e.key === open) : null;
   const dayList = byDay[sel] || [];
   const wkList = lab ? lab.list.filter((e) => e.type === '장비 예약' && e.data.equip === eq && e.date >= wk && e.date < addDays(wk, 7)) : [];
@@ -54,16 +56,17 @@ function Schedule() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', fontSize: 11, textAlign: 'center', color: '#7A6658' }}>{['월', '화', '수', '목', '금', '토', '일'].map((x) => <span key={x}>{x}</span>)}</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 2 }}>
             {cells.map((d, i) => { if (!d) return <span key={i} />; const evs = byDay[d] || []; const on = d === sel; const isT = d === td;
-              return <button key={d} type="button" onClick={() => setSel(d)} aria-label={`${d} 일정 ${evs.length}건`} aria-pressed={on ? 'true' : 'false'} style={{ height: 52, border: 'none', borderRadius: 10, background: on ? '#6B5240' : 'transparent', color: on ? '#FFF' : dow(d) === 0 ? '#B4472F' : '#3E2F24', font: 'inherit', fontSize: 14, fontWeight: isT || on ? 700 : 500, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, boxShadow: isT && !on ? 'inset 0 0 0 1.5px #6B5240' : 'none' }}>
+              return <button key={d} type="button" onClick={() => setSel(d)} aria-label={`${d} 일정 ${evs.length}건`} aria-pressed={on ? 'true' : 'false'} style={{ height: 52, padding: 0, minWidth: 0, border: 'none', borderRadius: 10, background: on ? '#6B5240' : 'transparent', color: on ? '#FFF' : dow(d) === 0 ? '#B4472F' : '#3E2F24', font: 'inherit', fontSize: 14, fontWeight: isT || on ? 700 : 500, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, boxShadow: isT && !on ? 'inset 0 0 0 1.5px #6B5240' : 'none' }}>
                 {Number(d.slice(8))}
-                <span style={{ display: 'flex', gap: 2, height: 6 }}>{[...new Set(evs.map((e) => e.type))].slice(0, 4).map((t) => <span key={t} style={{ width: 6, height: 6, borderRadius: 3, background: on ? '#FFF' : tagColor(t).fg }} />)}</span>
+                {laneN > 0 && <span style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: 2 }}>{Array.from({ length: laneN }, (_, k) => { const e = evs.find((x) => isSpan(x) && lanes[x.key] === k); if (!e) return <span key={k} style={{ height: 4 }} />; const b = barPart(e, d, mFrom, mTo); return <span key={k} style={{ height: 4, background: on ? '#FFF' : tagColor(e.type).fg, margin: `0 ${b.last ? 4 : -1}px 0 ${b.first ? 4 : -1}px`, borderRadius: `${b.first ? 2 : 0}px ${b.last ? 2 : 0}px ${b.last ? 2 : 0}px ${b.first ? 2 : 0}px` }} />; })}</span>}
+                <span style={{ display: 'flex', gap: 2, height: 6 }}>{[...new Set(evs.filter((e) => !isSpan(e) || lanes[e.key] >= 2).map((e) => e.type))].slice(0, 4).map((t) => <span key={t} style={{ width: 6, height: 6, borderRadius: 3, background: on ? '#FFF' : tagColor(t).fg }} />)}</span>
               </button>; })}
           </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 4px', fontSize: 14 }}><b>{sel} ({DOW[dow(sel)]})</b><span style={{ color: '#7A6658' }}>{dayList.length}건</span></div>
         {dayList.length ? <List>{dayList.map((e) => { const p = presentersOf(e, lab.rot[e.id], lab.configs); return (
           <Row key={e.key} onClick={() => setOpen(e.key)} style={{ alignItems: 'flex-start' }}>
-            <span style={{ width: 74, flexShrink: 0, fontSize: 12, fontWeight: 700, color: '#6B5240', lineHeight: 1.4 }}>{e.start_time ? e.start_time + '\n–' + (e.end_time || '') + (overnight(e) ? ' (다음 날)' : '') : '하루 종일'}</span>
+            <span style={{ width: 74, flexShrink: 0, fontSize: 12, fontWeight: 700, color: '#6B5240', lineHeight: 1.4 }}>{isSpan(e) ? <>{e.date.slice(5)} ~<br />{endOf(e).slice(5)}<br />{spanDays(e)}일간</> : e.start_time ? e.start_time + '\n–' + (e.end_time || '') + (overnight(e) ? ' (다음 날)' : '') : '하루 종일'}</span>
             <span style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
               <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Tag k={e.type} label={chipLabel(e)} />{e.recurring && <span style={{ fontSize: 12, color: '#7A6658' }}>↻</span>}</span>
               <span style={{ fontSize: 15, fontWeight: 700 }}>{e.type === '장비 예약' ? `${e.data.equip} · ${nameOf(e.data.user)}` : e.title || (e.type === '미팅' ? e.data.meetKind : e.type)}</span>

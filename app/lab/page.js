@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/auth';
 import Guard from '../../lib/guard';
 import { Page, Header, Tag, Icon } from '../../lib/ui';
 import { loadLab, isLow, chipLabel } from '../../lib/labdata';
-import { presentersOf } from '../../lib/lab';
+import { presentersOf, groupByDay, spanLanes, barPart, isSpan, endOf } from '../../lib/lab';
 import { loadAgenda, agendaHref } from '../../lib/agenda';
 import { monthGrid, addDays, today, ym, pad, dow } from '../../lib/date';
 import { noticeWhen } from '../../lib/room';
@@ -32,7 +32,10 @@ function Lab() {
   useEffect(() => { const from = ym(mo.y, mo.m) + '-01'; const to = ym(mo.y, mo.m) + '-' + pad(new Date(mo.y, mo.m + 1, 0).getDate()); loadLab(from, to).then(setLab); }, [mo.y, mo.m]);
   const low = res.filter(isLow); const ordering = low.filter((r) => r.order_info); const needOrder = low.filter((r) => !r.order_info);
   const cells = monthGrid(mo.y, mo.m); const td = today();
-  const byDay = {}; (lab ? lab.list : []).forEach((e) => { (byDay[e.date] = byDay[e.date] || []).push(e); });
+  const mFrom = ym(mo.y, mo.m) + '-01'; const mTo = ym(mo.y, mo.m) + '-' + pad(new Date(mo.y, mo.m + 1, 0).getDate());
+  const byDay = groupByDay(lab ? lab.list : [], mFrom, mTo); const lanes = spanLanes(lab ? lab.list : []);
+  // 한 칸에 두 줄: 여러 날 일정은 정해진 줄에, 나머지는 빈 줄에
+  const slotsFor = (evs) => { const s = [null, null]; evs.forEach((e) => { if (isSpan(e) && lanes[e.key] < 2) s[lanes[e.key]] = e; }); evs.filter((e) => !isSpan(e)).forEach((e) => { const i = s.indexOf(null); if (i >= 0) s[i] = e; }); return s; };
   const dayList = byDay[sel] || [];
   const tile = { background: '#FFFFFF', borderRadius: 14, minHeight: 72, padding: '10px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, color: '#3E2F24', fontSize: 13, fontWeight: 500, textDecoration: 'none' };
   const ic = (el) => <span style={{ width: 32, height: 32, borderRadius: 10, background: '#F6DDE6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{el}</span>;
@@ -70,14 +73,16 @@ function Lab() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 2 }}>
           {cells.map((d, i) => {
             if (!d) return <span key={i} />;
-            const evs = byDay[d] || []; const on = d === sel; const isT = d === td; const sun = dow(d) === 0;
+            const evs = byDay[d] || []; const on = d === sel; const slots = slotsFor(evs); const more = evs.length - slots.filter(Boolean).length; const isT = d === td; const sun = dow(d) === 0;
             return (
               <button key={d} type="button" onClick={() => setSel(d)} aria-label={`${d} 일정 ${evs.length}건`} style={{ minHeight: 58, border: 'none', borderRadius: 8, padding: '4px 1px', background: on ? '#F7EDE8' : 'transparent', boxShadow: on ? 'inset 0 0 0 1.5px #6B5240' : 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, cursor: 'pointer', font: 'inherit', minWidth: 0 }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <span style={{ width: 22, height: 22, borderRadius: 11, fontSize: 12, fontWeight: isT ? 700 : 500, display: 'flex', alignItems: 'center', justifyContent: 'center', background: isT ? '#6B5240' : 'transparent', color: isT ? '#FFF' : sun ? '#B4472F' : '#3E2F24' }}>{Number(d.slice(8))}</span>
-                  {evs.length > 2 && <span style={{ fontSize: 9, fontWeight: 700, color: '#6B5240' }}>+{evs.length - 2}</span>}
+                  {more > 0 && <span style={{ fontSize: 9, fontWeight: 700, color: '#6B5240' }}>+{more}</span>}
                 </span>
-                {evs.slice(0, 2).map((e) => { const c = tagColor(e.type); return <span key={e.key} style={{ fontSize: 9, fontWeight: 700, lineHeight: '14px', padding: '0 3px', borderRadius: 4, background: c.bg, color: c.fg, maxWidth: '100%', overflow: 'hidden', whiteSpace: 'nowrap' }}>{chipLabel(e)}</span>; })}
+                {slots.map((e, k) => { if (!e) return <span key={k} style={{ height: 14 }} />; const c = tagColor(e.type);
+                  if (isSpan(e)) { const b = barPart(e, d, mFrom, mTo); return <span key={e.key} style={{ position: 'relative', alignSelf: 'stretch', height: 14, flexShrink: 0, background: c.bg, margin: `0 ${b.last ? 0 : -2}px 0 ${b.first ? 0 : -2}px`, borderRadius: `${b.first ? 4 : 0}px ${b.last ? 4 : 0}px ${b.last ? 4 : 0}px ${b.first ? 4 : 0}px` }}>{b.label && <span style={{ position: 'absolute', zIndex: 1, left: 0, top: 0, width: `calc(${b.cells * 100}% - 2px)`, padding: '0 3px', boxSizing: 'border-box', fontSize: 9, fontWeight: 700, lineHeight: '14px', color: c.fg, textAlign: 'left', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', pointerEvents: 'none' }}>{e.title || chipLabel(e)}</span>}</span>; }
+                  return <span key={e.key} style={{ fontSize: 9, fontWeight: 700, lineHeight: '14px', padding: '0 3px', borderRadius: 4, background: c.bg, color: c.fg, maxWidth: '100%', overflow: 'hidden', whiteSpace: 'nowrap' }}>{chipLabel(e)}</span>; })}
               </button>
             );
           })}
@@ -87,8 +92,8 @@ function Lab() {
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span style={{ fontWeight: 700 }}>{sel === td ? '오늘 · ' : ''}{sel}</span><span style={{ color: '#7A6658' }}>일정 <b style={{ color: '#6B5240' }}>{dayList.length}건</b></span></div>
         {dayList.length ? dayList.map((e) => {
           const p = lab ? presentersOf(e, lab.rot[e.id], lab.configs) : { presenters: [] };
-          return <Link key={e.key} href={`/lab/schedule?date=${e.date}&open=${encodeURIComponent(e.key)}`} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, textDecoration: 'none', padding: '4px 0' }}>
-            <span style={{ width: 82, flexShrink: 0, fontWeight: 700 }}>{e.start_time ? e.start_time + (e.end_time ? '–' + e.end_time : '') : '하루 종일'}</span>
+          return <Link key={e.key} href={`/lab/schedule?date=${sel}&open=${encodeURIComponent(e.key)}`} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, textDecoration: 'none', padding: '4px 0' }}>
+            <span style={{ width: 82, flexShrink: 0, fontWeight: 700, whiteSpace: 'nowrap', fontSize: isSpan(e) ? 12 : 13 }}>{isSpan(e) ? e.date.slice(5) + '~' + endOf(e).slice(5) : e.start_time ? e.start_time + (e.end_time ? '–' + e.end_time : '') : '하루 종일'}</span>
             <Tag k={e.type} label={chipLabel(e)} />
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.type === '장비 예약' ? `${e.data.equip} · ${nameOf(e.data.user)}` : e.title || (p.group ? p.group + ' 발표' : '')}</span>
           </Link>;
