@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../lib/auth';
 import Guard from '../../../lib/guard';
-import { Page, Header, Btn, Flash, useFlash, Input, Switch, Confirm } from '../../../lib/ui';
+import { Page, Header, Btn, Flash, useFlash, Input, Switch, Confirm, Select } from '../../../lib/ui';
 import { DutyCalendar, loadDuty } from '../../../lib/dutycal';
 import { dutyMonth, slotsOf, slotLabel, autoFill, weekClash, SLOT_TIME } from '../../../lib/room';
 import { today } from '../../../lib/date';
@@ -17,8 +17,18 @@ function Duty() {
   const [holEdits, setHolEdits] = useState({}); // date -> name | null
   const [sel, setSel] = useState(null); const [slot, setSlot] = useState('am');
   const [clr, setClr] = useState(false); // 전체 지우기 확인 창
+  const [weekend, setWeekend] = useState(undefined); // 주말 고정 담당: uid | '' (없음) | undefined (불러오는 중)
   const [flash, show] = useFlash(); const [busy, setBusy] = useState(false);
   useEffect(() => { loadDuty(supabase, ym.y, ym.m, 70).then(setBase); setEdits({}); setHolEdits({}); setSel(null); }, [ym.y, ym.m]);
+  useEffect(() => { supabase.from('room_settings').select('value').eq('key', 'weekend_duty').maybeSingle().then(({ data, error }) => { if (error) show('주말 고정 담당을 불러오지 못했어요. 화면을 새로고침해 주세요.'); else setWeekend((data && data.value) || ''); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const fixedId = members.some((m) => m.id === weekend) ? weekend : '';
+  const pickWeekend = async (v) => {
+    const prev = weekend; setWeekend(v); setBusy(true);
+    const { error } = await supabase.from('room_settings').upsert({ key: 'weekend_duty', value: v });
+    setBusy(false);
+    if (error) { setWeekend(prev); show('주말 고정 담당을 바꾸지 못했어요. 다시 시도해 주세요.'); return; }
+    show(v ? `주말 고정 담당을 ${nameOf(v)}님으로 정했어요. 빈 날짜를 채울 때부터 적용되고, 이미 넣은 당번은 그대로예요.` : '주말 고정 담당을 없앴어요. 주말도 순서대로 채워요.');
+  };
   const hol = { ...base.hol }; Object.entries(holEdits).forEach(([d, n]) => { if (n === null) delete hol[d]; else hol[d] = n; });
   const duty = { ...base.duty }; Object.entries(edits).forEach(([k, v]) => { duty[k] = v || null; });
   const cells = dutyMonth(ym.y, ym.m, hol);
@@ -29,13 +39,15 @@ function Duty() {
   const exNotes = members.filter((m) => m.no_duty && (!m.no_duty_until || m.no_duty_until >= today()));
   const fill = () => {
     const future = cells.filter((c) => c && c.end >= today());
-    const { add, blocked, extra } = autoFill(future, duty, hol, members);
+    const { add, blocked, extra } = autoFill(future, duty, hol, members, fixedId);
+    const bWe = fixedId ? blocked.filter((k) => k.endsWith('|we')) : []; const bEtc = blocked.filter((k) => !bWe.includes(k));
     setEdits((e) => ({ ...e, ...add }));
     const n = Object.keys(add).length;
     const hd = future.filter((c) => c.k.skip && !duty[c.k.key + '|we']).map((c) => c.d.slice(5));
     show([n ? `빈 칸 ${n}개를 채웠어요. 저장을 눌러야 반영돼요.` : blocked.length ? '' : '채울 빈 칸이 없어요',
       extra ? `이어지는 ${extra.slice(0, 10)} 주말 당번(${nameOf(add[extra])})도 함께 정했어요.` : '',
-      blocked.length ? `${blocked.length}칸은 그 주에 겹치지 않는 사람이 없어 비워 뒀어요 (${blocked.map((k) => k.slice(5, 10)).join(', ')}).` : '',
+      bWe.length ? `주말 ${bWe.map((k) => k.slice(5, 10)).join(', ')}은 ${nameOf(fixedId)}님이 당번 제외 기간이거나 그 주 평일 당번이라 비워 뒀어요. 직접 넣어 주세요.` : '',
+      bEtc.length ? `${bEtc.length}칸은 그 주에 겹치지 않는 사람이 없어 비워 뒀어요 (${bEtc.map((k) => k.slice(5, 10)).join(', ')}).` : '',
       hd.length ? `공휴일(${hd.join(', ')})은 비워 뒀어요. 필요하면 직접 넣어 주세요.` : ''].filter(Boolean).join(' '));
   };
   // 전체 지우기: 보고 있는 달의 오늘부터. 지난 당번은 기록에 쓰이니 남기고, 저장을 눌러야 실제로 지워져요
@@ -63,9 +75,14 @@ function Duty() {
       <Header title="당번 편성" back="/room" theme="room" right={<span style={{ fontSize: 12, fontWeight: 700, padding: '4px 8px', borderRadius: 6, background: '#D9C8F0', color: '#3E3357' }}>관리자</span>} />
       <div style={{ background: '#FFFFFF', borderRadius: 18, padding: '12px 10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.7fr) minmax(0, 1fr)', gap: 8, margin: '0 6px' }}>
-          <Btn theme="room" kind="dashed" onClick={fill} disabled={busy} style={{ height: 44, fontSize: 13, padding: 0 }}>빈 날짜를 순서대로 채우기</Btn>
+          <Btn theme="room" kind="dashed" onClick={fill} disabled={busy || weekend === undefined} style={{ height: 44, fontSize: 13, padding: 0 }}>빈 날짜를 순서대로 채우기</Btn>
           <Btn theme="room" kind="dangerOutline" onClick={() => setClr(true)} disabled={busy || !clearKeys.length} style={{ height: 44, fontSize: 13, padding: 0 }}>전체 지우기</Btn>
         </div>
+        <label style={{ margin: '0 6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 14, fontWeight: 700 }}>
+          <span style={{ flexShrink: 0 }}>주말 고정 담당</span>
+          {weekend === undefined ? <span style={{ height: 44 }} /> : <Select value={fixedId} onChange={(v) => { if (!busy) pickWeekend(v); }} options={[{ v: '', l: '없음 (순서대로)' }, ...members.map((m) => ({ v: m.id, l: m.name }))]} style={{ width: 170, height: 44, borderColor: '#DDE2D3', color: '#4A5A43' }} />}
+        </label>
+        {fixedId && <div style={{ margin: '0 6px', fontSize: 12, color: '#5F6458', lineHeight: 1.45 }}>채우기를 누르면 빈 주말은 모두 {nameOf(fixedId)}님으로 넣고, 평일 순서에서는 빼요. 바뀌는 주말만 달력에서 눌러 바꿔 주세요.</div>}
         {exNotes.map((m) => <div key={m.id} style={{ margin: '0 6px', display: 'flex', gap: 6, fontSize: 12, color: '#5F6458', lineHeight: 1.45 }}><span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 5, background: '#EFEFE8' }}>당번 제외</span><span>{m.name} · {m.no_duty_until ? m.no_duty_until + '까지 순서 채우기에서 건너뛰어요 (그 뒤엔 자동으로 다시 들어가요)' : '순서 채우기에서 건너뛰어요'}. 직접 넣을 수는 있어요.</span></div>)}
         <DutyCalendar y={ym.y} m={ym.m} duty={duty} hol={hol} meId={me.id} nameOf={nameOf} selected={sel} onPick={(c) => { setSel(c.d); setSlot(slotsOf(c.k)[0]); }}
           onMonth={(n) => { if (dirty && !confirm('저장하지 않은 변경이 있어요. 다른 달로 갈까요?')) return; const t = new Date(ym.y, ym.m + n, 1); setYm({ y: t.getFullYear(), m: t.getMonth() }); }} />

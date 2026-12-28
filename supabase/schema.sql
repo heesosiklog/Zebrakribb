@@ -187,6 +187,17 @@ create table if not exists public.holidays (
 );
 select public.zk_policies('holidays', false, null);
 
+-- Room 설정 (weekend_duty = 주말 고정 담당의 멤버 id, 빈 문자열이면 없음). 읽기는 멤버, 바꾸기는 관리자만
+create table if not exists public.room_settings (
+  key text primary key,
+  value text not null default ''
+);
+alter table public.room_settings enable row level security;
+drop policy if exists "read" on public.room_settings;
+create policy "read" on public.room_settings for select using (public.is_member());
+drop policy if exists "admin write" on public.room_settings;
+create policy "admin write" on public.room_settings for all using (public.is_admin()) with check (public.is_admin());
+
 create table if not exists public.feeding_done (
   date date not null,
   slot text not null,
