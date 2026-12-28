@@ -10,16 +10,23 @@ function Lines() {
   const { me, nameOf } = useAuth();
   const [rows, setRows] = useState(null);
   const [who, setWho] = useState('me'); const [kind, setKind] = useState('전체'); const [q, setQ] = useState('');
+  const [sort, setSort] = useState('desc');
+  useEffect(() => { try { if (localStorage.getItem('zk-lines-sort') === 'asc') setSort('asc'); } catch (e) {} }, []);
+  const pickSort = (v) => { setSort(v); try { localStorage.setItem('zk-lines-sort', v); } catch (e) {} };
   useEffect(() => { supabase.from('fish_lines').select('*').order('tag', { ascending: false }).then(({ data }) => setRows(data || [])); }, []);
   const s = q.trim().toLowerCase();
   const list = (rows || []).filter((l) => (who === 'all' || l.owner_id === me.id) && (kind === '전체' || l.kind === kind) && (!s || [l.name, l.genotype, '#' + l.tag, String(l.tag), nameOf(l.owner_id)].join(' ').toLowerCase().includes(s)))
-    .sort((a, b) => (a.status === '폐사') - (b.status === '폐사') || b.tag - a.tag);
+    .sort((a, b) => (a.status === '폐사') - (b.status === '폐사') || (sort === 'asc' ? a.tag - b.tag : b.tag - a.tag));
   return (
     <Page theme="room">
       <Header title="계통" back="/room" theme="room" />
       <div style={{ position: 'relative' }}><span style={{ position: 'absolute', left: 14, top: 15 }}>{Icon.search('#5F6458')}</span><Input aria-label="검색" placeholder="이름·태그·유전자형·담당자" value={q} onChange={(e) => setQ(e.target.value)} style={{ paddingLeft: 40 }} /></div>
       <Chips theme="room" value={who} onChange={setWho} options={[{ v: 'me', l: '내 계통' }, { v: 'all', l: '전체' }]} />
       <Chips theme="room" value={kind} onChange={setKind} options={['전체', 'Tg', 'Mutant', 'WT'].map((k) => ({ v: k, l: k, tag: k }))} />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+        <span style={{ fontSize: 13, color: '#5F6458' }}>번호</span>
+        <Chips theme="room" size={34} value={sort} onChange={pickSort} options={[{ v: 'asc', l: '오름차순' }, { v: 'desc', l: '내림차순' }]} />
+      </div>
       {rows === null ? <Loading /> : !list.length ? <Empty icon={Icon.fish('#5F6458')} text={who === 'me' && !q ? '내 계통이 아직 없어요' : '해당하는 계통이 없어요'} /> : (
         <List>{list.map((l) => { const dead = l.status === '폐사'; return (
           <Row key={l.id} href={`/room/lines/${l.id}`} tone={dead ? '#E6E7E2' : '#FFFFFF'} style={{ alignItems: 'flex-start' }}>
